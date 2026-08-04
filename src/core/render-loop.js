@@ -1,0 +1,286 @@
+﻿// vecteur de travail réutilisé chaque frame (évite deux allocations par frame dans le chemin chaud)
+const _perpVec = new THREE.Vector3();
+
+function tick(){
+  requestAnimationFrame(tick);
+  if(document.hidden || webglContextLost){
+    prevTime = clock.getElapsedTime();
+    return;
+  }
+  const t = clock.getElapsedTime();
+  const dt = Math.min(0.05, Math.max(0, t - prevTime));
+  prevTime = t;
+  const frameNow = performance.now();
+  waterMat.uniforms.uTime.value = t;
+  waterMat.uniforms.uCamPos.value.copy(camera.position);
+
+  if(qualityMode === 'auto' && _frame > 120){
+    const nextTier = adaptiveQualityState.pushFrame(dt * 1000);
+    if(nextTier){
+      applySceneQuality(nextTier);
+      syncQualityUI();
+    }
+  }
+
+  // dynamic shadow only while naruto is actively walking / route animating
+  if(routeAnimating || narutoWalking){
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  // route draw
+  if(routeAnimating && activeRoute){
+    const elapsed = frameNow - routeStartT;
+    const dur = 8500 / routeSpeed;
+    const k = Math.min(1, elapsed/dur);
+    const eased = 1 - Math.pow(1 - k, 3);
+    const count = Math.floor(eased * activeRoute.total);
+    activeRoute.line.geometry.setDrawRange(0, count);
+    if(sasukeRoute) sasukeRoute.line.geometry.setDrawRange(0, Math.floor(eased * sasukeRoute.total));
+    narutoT = eased;
+    // update progress bar
+    const pct = Math.round(eased * 100);
+    routeFillEl.style.transform = `scaleX(${eased})`;
+    routePctEl.textContent = pct + '%';
+    if(k >= 1){
+      routeAnimating = false;
+      narutoWalking = false;
+      // hide HUD after completion
+      setTimeout(()=>{
+        routeProgressEl.classList.remove('is-visible');
+        minimapEl.classList.remove('is-visible');
+        distCounterEl.classList.remove('is-visible');
+      }, 1200);
+      activeRoute.tube.visible = true;
+      activeRoute.tube.material.opacity = 0;
+      const start = performance.now();
+      const fade = ()=>{
+        const tt = (performance.now() - start)/500;
+        activeRoute.tube.material.opacity = Math.min(0.35, tt*0.35);
+        if(tt < 1) requestAnimationFrame(fade);
+      };
+      fade();
+    }
+  }
+
+  // checkpoint bursts + auto step highlighting
+  if(activeRoute && activeRoute.data && activeRoute.data.stops){
+    const stops = activeRoute.data.stops.length;
+    for(let i=1;i<stops;i++){
+      const f = i/(stops-1);
+      if(prevNarutoT < f && narutoT >= f){
+        const pp = activeRoute.curve.getPointAt(Math.min(0.999, f));
+        emitBurst(pp, activeRoute.color.getHex());
+        emitPulse(pp, activeRoute.color.getHex());
+        // auto-highlight current step in journey panel
+        const stepId = activeRoute.data.stops[i];
+        const stepEls = [...document.querySelectorAll('#steps .step')];
+        stepEls.forEach(el => el.classList.remove('is-active'));
+        const match = stepEls.find(el => el.dataset.id === stepId);
+        if(match){
+          match.classList.add('is-active');
+          match.scrollIntoView({behavior:'smooth', block:'nearest'});
+        }
+        // update dossier with current location
+        selectLocation(stepId, false);
+        // trigger transformation if mapped
+        if(TRANSFORM_MAP[stepId]) applyTransformation(TRANSFORM_MAP[stepId]);
+        // camera shake on checkpoint
+        triggerShake(0.3);
+      }
+    }
+    prevNarutoT = narutoT;
+  }
+
+  // burst particle animation
+  const nowMs = frameNow;
+  for(let i=bursts.length-1;i>=0;i--){
+    const b = bursts[i];
+    const k = (nowMs - b.t0)/b.dur;
+    if(k >= 1){
+      burstGroup.remove(b.mesh);
+      b.mesh.geometry.dispose();
+      b.mesh.material.dispose();
+      bursts.splice(i,1);
+      continue;
+    }
+    b.mesh.position.x += b.vel.x;
+    b.mesh.position.y += b.vel.y - k*0.004;
+    b.mesh.position.z += b.vel.z;
+    b.mesh.material.opacity = 1 - k;
+    b.mesh.scale.setScalar(Math.max(0.2, 1 - k*0.5));
+  }
+
+  // naruto motion along curve
+  if(activeRoute && activeRoute.curve){
+    const tt = Math.min(0.999, Math.max(0.001, narutoT));
+    const p = activeRoute.curve.getPointAt(tt);
+    const tan = activeRoute.curve.getTangentAt(tt);
+    naruto.rotation.y = Math.atan2(tan.x, tan.z);
+    const bob = narutoWalking ? Math.sin(t*7)*0.10 : Math.sin(t*2.4)*0.04;
+    naruto.position.set(p.x, 1.3 + bob, p.z);
+    // update trail
+    updateTrail(naruto.position, narutoWalking, dt);
+    // Sasuke walks his OWN divergent route (synced progress)
+    if(sasuke.visible && sasukeRoute){
+      const st = Math.min(0.999, Math.max(0.001, narutoT));
+      const sp = sasukeRoute.curve.getPointAt(st);
+      const stan = sasukeRoute.curve.getTangentAt(st);
+      const sbob = narutoWalking ? Math.sin(t*7 + 1.0)*0.10 : Math.sin(t*2.4 + 1.0)*0.04;
+      sasuke.rotation.y = Math.atan2(stan.x, stan.z);
+      sasuke.position.set(sp.x, 1.3 + sbob, sp.z);
+      if(sasuke.userData.armL && sasuke.userData.armR){
+        const sw = narutoWalking ? Math.sin(t*7 + 1.0)*0.55 : Math.sin(t*1.8)*0.05;
+        sasuke.userData.armL.rotation.x = sw;
+        sasuke.userData.armR.rotation.x = -sw;
+        sasuke.userData.armL.rotation.z = 0.18;
+        sasuke.userData.armR.rotation.z = -0.18;
+      }
+    }
+    // Sakura & Kakashi (Team 7 companions) — trail Naruto's own route, offset sideways
+    sakuraChar.visible = naruto.visible && team7Enabled;
+    kakashiChar.visible = naruto.visible && team7Enabled;
+    if(sakuraChar.visible){
+      const kt = Math.min(0.999, Math.max(0.001, narutoT - 0.012));
+      const kp = activeRoute.curve.getPointAt(kt);
+      const ktan = activeRoute.curve.getTangentAt(kt);
+      const perp = _perpVec.set(ktan.z, 0, -ktan.x);
+      if(perp.lengthSq() > 1e-8) perp.normalize();
+      const kbob = narutoWalking ? Math.sin(t*7 + 0.6)*0.10 : Math.sin(t*2.4 + 0.6)*0.04;
+      sakuraChar.rotation.y = Math.atan2(ktan.x, ktan.z);
+      sakuraChar.position.set(kp.x + perp.x*-1.6, 1.3 + kbob, kp.z + perp.z*-1.6);
+      if(sakuraChar.userData.armL && sakuraChar.userData.armR){
+        const sw = narutoWalking ? Math.sin(t*7 + 0.6)*0.55 : Math.sin(t*1.8 + 0.6)*0.05;
+        sakuraChar.userData.armL.rotation.x = sw;
+        sakuraChar.userData.armR.rotation.x = -sw;
+        sakuraChar.userData.armL.rotation.z = 0.18;
+        sakuraChar.userData.armR.rotation.z = -0.18;
+      }
+    }
+    if(kakashiChar.visible){
+      const kt = Math.min(0.999, Math.max(0.001, narutoT - 0.024));
+      const kp = activeRoute.curve.getPointAt(kt);
+      const ktan = activeRoute.curve.getTangentAt(kt);
+      const perp = _perpVec.set(ktan.z, 0, -ktan.x);
+      if(perp.lengthSq() > 1e-8) perp.normalize();
+      const kbob = narutoWalking ? Math.sin(t*7 + 1.4)*0.10 : Math.sin(t*2.4 + 1.4)*0.04;
+      kakashiChar.rotation.y = Math.atan2(ktan.x, ktan.z);
+      kakashiChar.position.set(kp.x + perp.x*1.6, 1.3 + kbob, kp.z + perp.z*1.6);
+      if(kakashiChar.userData.armL && kakashiChar.userData.armR){
+        const sw = narutoWalking ? Math.sin(t*7 + 1.4)*0.55 : Math.sin(t*1.8 + 1.4)*0.05;
+        kakashiChar.userData.armL.rotation.x = sw;
+        kakashiChar.userData.armR.rotation.x = -sw;
+        kakashiChar.userData.armL.rotation.z = 0.18;
+        kakashiChar.userData.armR.rotation.z = -0.18;
+      }
+    }
+    // camera follow option
+    if(followNaruto && naruto.visible){
+      controls.target.lerp(naruto.position, 0.06);
+    }
+    // arm swing + breathing animations
+    if(naruto.userData.armL && naruto.userData.armR){
+      if(narutoWalking){
+        const sw = Math.sin(t*7) * 0.55;
+        naruto.userData.armL.rotation.x = sw;
+        naruto.userData.armR.rotation.x = -sw;
+        naruto.userData.armL.rotation.z = 0.18;
+        naruto.userData.armR.rotation.z = -0.18;
+      } else {
+        // idle breathing — gentle arm float + subtle body scale
+        const breath = Math.sin(t*1.8) * 0.06;
+        naruto.userData.armL.rotation.x = breath * 0.3;
+        naruto.userData.armR.rotation.x = breath * 0.3;
+        naruto.userData.armL.rotation.z = 0.2 + breath * 0.15;
+        naruto.userData.armR.rotation.z = -0.2 - breath * 0.15;
+        // subtle body scale breathing
+        const scaleBreath = 0.95 + Math.sin(t*1.8) * 0.008;
+        naruto.scale.setScalar(scaleBreath);
+      }
+    }
+  } else {
+    // clear trail when no route
+    sakuraChar.visible = false;
+    kakashiChar.visible = false;
+    updateTrail(trailHiddenPoint, false, dt);
+  }
+
+  // perf HUD — rolling-average FPS + draw calls + triangles (skip entirely when hidden)
+  if(perfVisible){
+    const instFps = dt > 0 ? 1 / dt : 0;
+    perfFps += (instFps - perfFps) * 0.1; // rolling average
+    if(_frame % 10 === 0){
+      const calls = renderer.info.render.calls;
+      const tris = Math.round(renderer.info.render.triangles / 1000);
+      perfHud.textContent = `${Math.round(perfFps)} FPS · ${calls} calls · ${tris}k tris`;
+    }
+  }
+
+  // proximity glow + distance counter — DOM/screen-projection work, every 2nd frame
+  _frame++;
+  tickDayNight(t);
+  cinematicController.tick(t, dt);
+  tickAura(t);
+  if(!reducedMotion) tickShake();
+  tickPulseRings();
+  tickWhirlpool(t);
+  tickTSO(t);
+  tickLore(t, dt);
+  tickConstellations(t);
+
+  if(frameNow >= nextMediumTick){
+    nextMediumTick = frameNow + 66;
+    tickProximityGlow();
+    tickDistCounter();
+    drawMinimap();
+    tickNight(t);
+    tickSky(t, dt);
+    tickKanji(t);
+    tickDuo();
+    tickScrub();
+    tickGeo(t);
+    tickLore2(t);
+    tickBijuu(t);
+    updateCompass();
+    tickAmbience();
+  }
+
+  // Konoha village detail LOD — cheap distance check, throttled to 1 frame in 10
+  if(_frame % 10 === 0){
+    const showDetails = camera.position.distanceTo(konohaDetailPos) < 45;
+    if(showDetails !== konohaDetails.visible){
+      konohaDetails.visible = showDetails;
+      konohaDetailLabels.forEach(l => { l.visible = showDetails; });
+    }
+  }
+
+  if(frameNow >= nextSlowTick){
+    nextSlowTick = frameNow + 250;
+    tickClock(t);
+  }
+  if(flyAnim) flyAnim(frameNow);
+
+  // cinematic intro sweep is driven by GSAP (see start section)
+  controls.autoRotate = false;
+  controls.update();
+
+  if(bloomEnabled && composer) composer.render(); else renderer.render(scene, camera);
+  const labelStride = activeQualityProfile.labelStride;
+  if(_frame % labelStride === 0) labelRenderer.render(scene, camera);
+}
+
+/* ---------- start ---------- */
+
+renderJourney('p1');
+let _savedPhase = null, _savedLoc = null;
+try{ _savedPhase = localStorage.getItem('naruto.phase'); _savedLoc = localStorage.getItem('naruto.loc'); }catch(_){}
+applyPhase((_savedPhase && ['p1','p2','p3','all'].includes(_savedPhase)) ? _savedPhase : 'p1');
+selectLocation((_savedLoc && LOCATIONS.some(l=>l.id===_savedLoc)) ? _savedLoc : 'konoha', false);
+
+// cinematic intro: GSAP flies the camera from high overview down to the default view
+camera.position.set(0, 160, 120);
+gsap.to(camera.position, {x:0, y:95, z:70, duration:2.4, ease:'power3.out'});
+
+tick();
+
+// loader fade
+document.getElementById('loader').classList.add('is-done');

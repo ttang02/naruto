@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Odyssée Uzumaki · Carte du Monde Ninja</title>
+<meta name="description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi, les villages cachés et retracez le périple de Naruto Uzumaki, de Konoha à la Vallée de la Fin." />
+<meta name="theme-color" content="#ece5d2" />
+<meta property="og:title" content="Odyssée Uzumaki · Carte du Monde Ninja" />
+<meta property="og:description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi, les villages cachés et retracez le périple de Naruto Uzumaki." />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="fr_FR" />
+<meta property="og:site_name" content="Odyssée Uzumaki" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Odyssée Uzumaki · Carte du Monde Ninja" />
+<meta name="twitter:description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi et retracez le périple de Naruto Uzumaki." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%20fill='none'%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20stroke='%23c15a2c'%20stroke-width='1.5'/%3E%3Cpath%20d='M16%207c4%203%206%206%206%209s-2%206-6%209c-4-3-6-6-6-9s2-6%206-9z'%20stroke='%23c15a2c'%20stroke-width='1.5'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='2.4'%20fill='%23c15a2c'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+    "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/+esm"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="boot-error" role="alert" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;background:#ece5d2;color:#26221a;font-family:system-ui,sans-serif;text-align:center;padding:24px;">
+  <p style="max-width:32ch;font-size:1rem;line-height:1.5;margin:0;">Échec du chargement de three.js — vérifiez votre connexion.</p>
+</div>
+
+<script>
+(function () {
+  function isCdnFailure(msg, src) {
+    var hay = ((src || '') + ' ' + (msg || '')).toLowerCase();
+    return hay.indexOf('unpkg.com') !== -1 ||
+           hay.indexOf('failed to fetch dynamically imported module') !== -1 ||
+           (hay.indexOf('three') !== -1 && (hay.indexOf('import') !== -1 || hay.indexOf('module') !== -1 || hay.indexOf('load') !== -1));
+  }
+  function reveal() {
+    var el = document.getElementById('boot-error');
+    if (el) el.style.display = 'flex';
+  }
+  window.addEventListener('error', function (e) {
+    var src = (e && e.filename) || (e && e.target && (e.target.src || e.target.href)) || '';
+    var msg = (e && e.message) || '';
+    if (isCdnFailure(msg, src)) reveal();
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var reason = e && e.reason;
+    var msg = reason && (reason.message || reason.toString ? reason.toString() : '') || '';
+    if (isCdnFailure(msg, msg)) reveal();
+  });
+})();
+</script>
+
+<div id="loader" class="loader">
+  <div class="loader__ring"></div>
+  <div class="loader__txt"><span class="ja">忍の世界を読み込む</span><span>Calibrating shinobi world</span></div>
+</div>
+
+<canvas id="scene"></canvas>
+<div id="labels"></div>
+
+<!-- top bar -->
+<header class="hud hud--top">
+  <div class="brand">
+    <svg class="brand__mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="1.25"/>
+      <path d="M16 7c4 3 6 6 6 9s-2 6-6 9c-4-3-6-6-6-9s2-6 6-9z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>
+      <circle cx="16" cy="16" r="2.4" fill="currentColor"/>
+    </svg>
+    <div class="brand__txt">
+      <span class="brand__title">Odyssée<span class="brand__sep">·</span>Uzumaki</span>
+      <span class="brand__sub">うずまき・ナルト 旅程記録</span>
+    </div>
+  </div>
+
+  <nav class="phase-nav" role="tablist" aria-label="Phases">
+    <button class="chip is-active" data-phase="p1" role="tab" aria-selected="true">
+      <span class="chip__idx">01</span><span class="chip__lbl">Partie I</span><span class="chip__yr">An 0–3</span>
+    </button>
+    <button class="chip" data-phase="p2" role="tab">
+      <span class="chip__idx">02</span><span class="chip__lbl">Shippūden</span><span class="chip__yr">An 3–16</span>
+    </button>
+    <button class="chip" data-phase="p3" role="tab">
+      <span class="chip__idx">03</span><span class="chip__lbl">Boruto</span><span class="chip__yr">An 16+</span>
+    </button>
+    <button class="chip chip--ghost" data-phase="all" role="tab">
+      <span class="chip__lbl">Tout</span>
+    </button>
+  </nav>
+
+  <div class="hud-tools">
+    <button class="btn-icon" id="btn-play" aria-label="Rejouer le tracé" title="Rejouer">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="btn-icon" id="btn-recenter" aria-label="Recentrer" title="Recentrer">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="btn-icon" id="btn-labels" aria-pressed="true" aria-label="Labels" title="Labels">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h10l4 4-6 6H4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="11" r="1.3" fill="currentColor"/></svg>
+    </button>
+    <button class="btn-icon" id="btn-follow" aria-pressed="false" aria-label="Suivre Naruto" title="Suivre Naruto">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 3"/></svg>
+    </button>
+    <button class="btn-icon" id="shinobi-center-trigger" aria-expanded="false" aria-controls="shinobi-center" aria-label="Ouvrir le Centre shinobi" title="Centre shinobi">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="btn-icon" id="btn-sound" aria-pressed="false" aria-label="Ambiance sonore" title="Son">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9h3l4-3.5v13L7 15H4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a6.5 6.5 0 0 1 0 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <div class="quality-control" id="quality-control" role="group" aria-label="Qualité graphique">
+      <button type="button" data-quality="auto" aria-pressed="false">AUTO</button>
+      <button type="button" data-quality="hd" aria-pressed="false">HD</button>
+      <button type="button" data-quality="eco" aria-pressed="false">ECO</button>
+    </div>
+    <div class="speed-ctl" title="Vitesse trajet">
+      <span class="speed-ctl__k">VIT</span>
+      <input type="range" id="speed-slider" min="0.4" max="2.0" step="0.1" value="1.0" />
+    </div>
+  </div>
+</header>
+
+<!-- left dossier -->
+<aside class="hud dossier" id="dossier" role="region" aria-live="polite" aria-label="Dossier du lieu sélectionné">
+  <div class="dossier__head">
+    <span class="kicker">Dossier · <span id="dossier-id">001</span></span>
+    <h2 class="dossier__title" id="dossier-title">Konohagakure</h2>
+    <span class="dossier__ja" id="dossier-ja">木ノ葉隠れの里</span>
+  </div>
+  <div class="dossier__meta">
+    <div class="meta">
+      <span class="meta__k">Nation</span>
+      <span class="meta__v" id="dossier-nation">Pays du Feu</span>
+    </div>
+    <div class="meta">
+      <span class="meta__k">Élément</span>
+      <span class="meta__v" id="dossier-elt">Feu</span>
+    </div>
+    <div class="meta">
+      <span class="meta__k">Coord.</span>
+      <span class="meta__v mono" id="dossier-coord">0.00 · 0.00</span>
+    </div>
+  </div>
+  <p class="dossier__body" id="dossier-body">
+    Centre névralgique du monde ninja. Forêts denses, climat tempéré. Naruto y naît, y est rejeté, puis y règne en Septième Hokage.
+  </p>
+  <div class="dossier__strip" id="dossier-strip"></div>
+  <div class="discovery" id="discovery-progress" role="progressbar" aria-label="Lieux découverts" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+    <div class="discovery__head">
+      <span>Carnet de voyage</span>
+      <strong><span id="discovery-count">0</span> · <span id="discovery-rank">Genin</span></strong>
+    </div>
+    <div class="discovery__track"><span class="discovery__fill" id="discovery-fill"></span></div>
+  </div>
+</aside>
+
+<!-- right journey panel -->
+<aside class="hud journey" id="journey" role="region" aria-label="Itinéraire du périple">
+  <header class="journey__head">
+    <span class="kicker">Itinéraire</span>
+    <h3 class="journey__title" id="journey-title">Partie I · L'émergence</h3>
+    <p class="journey__sub" id="journey-sub">Du Pays des Vagues à la Vallée de la Fin</p>
+  </header>
+  <ol class="steps" id="steps"></ol>
+  <footer class="journey__foot">
+    <div class="stat"><span class="stat__v" id="stat-arcs">04</span><span class="stat__k">arcs</span></div>
+    <div class="stat"><span class="stat__v mono" id="stat-eps">7–135</span><span class="stat__k">épisodes</span></div>
+    <div class="stat"><span class="stat__v" id="stat-km">~1 480</span><span class="stat__k">unités</span></div>
+  </footer>
+</aside>
+
+<!-- route progress bar -->
+<div class="route-progress" id="route-progress">
+  <div class="route-progress__fill" id="route-fill"></div>
+  <span class="route-progress__label" id="route-label">Partie I</span>
+  <span class="route-progress__pct" id="route-pct">0%</span>
+</div>
+
+<!-- bottom hint -->
+<footer class="hud hud--foot">
+  <div class="legend">
+    <span class="legend__dot" style="--c:#d97548"></span><span>Grande nation</span>
+    <span class="legend__dot" style="--c:#7aa3c4"></span><span>Pays mineur</span>
+    <span class="legend__dot" style="--c:#cf3a3a"></span><span>Champ de bataille</span>
+    <span class="legend__line"></span><span>Trajet Naruto</span>
+  </div>
+  <div class="hint">
+    <kbd>glisser</kbd> orbiter · <kbd>molette</kbd> zoom · <kbd>clic</kbd> dossier
+  </div>
+</footer>
+
+<!-- hover tooltip -->
+<div id="tip" class="tip" hidden>
+  <span class="tip__ja" id="tip-ja"></span>
+  <span class="tip__fr" id="tip-fr"></span>
+</div>
+
+<!-- compass -->
+<div class="compass" aria-hidden="true">
+  <svg viewBox="0 0 64 64" id="compass-svg">
+    <circle cx="32" cy="32" r="29" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+    <circle cx="32" cy="32" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="2 3"/>
+    <g id="compass-rose">
+      <path d="M32 6 L35 32 L32 30 L29 32 Z" fill="#c15a2c"/>
+      <path d="M32 58 L35 32 L32 34 L29 32 Z" fill="rgba(38,34,26,0.55)"/>
+      <path d="M6 32 L32 29 L30 32 L32 35 Z" fill="rgba(38,34,26,0.35)"/>
+      <path d="M58 32 L32 29 L34 32 L32 35 Z" fill="rgba(38,34,26,0.35)"/>
+    </g>
+    <text x="32" y="13" text-anchor="middle" fill="#c15a2c" font-family="Geist Mono" font-size="6" font-weight="600">N</text>
+    <text x="32" y="55" text-anchor="middle" fill="rgba(38,34,26,0.6)" font-family="Geist Mono" font-size="6">S</text>
+    <text x="9" y="34" text-anchor="middle" fill="rgba(38,34,26,0.6)" font-family="Geist Mono" font-size="6">O</text>
+    <text x="55" y="34" text-anchor="middle" fill="rgba(38,34,26,0.6)" font-family="Geist Mono" font-size="6">E</text>
+  </svg>
+</div>
+
+<!-- minimap -->
+<div class="minimap" id="minimap" aria-hidden="true">
+  <canvas id="minimap-canvas" width="160" height="120"></canvas>
+  <div class="minimap__label">RADAR</div>
+</div>
+
+<!-- live distance counter -->
+<div class="dist-counter" id="dist-counter">
+  <span class="dist-counter__icon">⟡</span>
+  <span class="dist-counter__val" id="dist-val">0</span>
+  <span class="dist-counter__unit">unités</span>
+</div>
+
+<div class="shinobi-center__scrim" id="shinobi-center-scrim" hidden></div>
+<aside class="shinobi-center" id="shinobi-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="shinobi-center-title">
+  <header class="shinobi-center__head">
+    <div>
+      <span class="kicker">Poste de commandement</span>
+      <h2 id="shinobi-center-title">Centre shinobi</h2>
+    </div>
+    <button class="shinobi-center__close" id="shinobi-center-close" type="button" aria-label="Fermer le Centre shinobi" title="Fermer">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+  <nav class="shinobi-center__tabs" role="tablist" aria-label="Sections du Centre shinobi">
+    <button type="button" role="tab" aria-selected="true" data-center-tab="explorer">Explorer</button>
+    <button type="button" role="tab" aria-selected="false" data-center-tab="missions">Missions</button>
+    <button type="button" role="tab" aria-selected="false" data-center-tab="scenes">Scènes</button>
+    <button type="button" role="tab" aria-selected="false" data-center-tab="create">Créer</button>
+    <button type="button" role="tab" aria-selected="false" data-center-tab="world">Monde</button>
+  </nav>
+  <div class="shinobi-center__body">
+    <section class="shinobi-center__panel" role="tabpanel" data-center-panel="explorer"></section>
+    <section class="shinobi-center__panel" role="tabpanel" data-center-panel="missions" hidden></section>
+    <section class="shinobi-center__panel" role="tabpanel" data-center-panel="scenes" hidden></section>
+    <section class="shinobi-center__panel" role="tabpanel" data-center-panel="create" hidden></section>
+    <section class="shinobi-center__panel" role="tabpanel" data-center-panel="world" hidden></section>
+  </div>
+  <p class="shinobi-center__status" id="shinobi-center-status" role="status" aria-live="polite"></p>
+</aside>
+
+<div class="grain" aria-hidden="true"></div>
+
+<!-- command palette (search) -->
+<div id="cmdk" role="dialog" aria-modal="true" aria-label="Recherche de lieu">
+  <div class="cmdk__box">
+    <input id="cmdk-input" type="text" autocomplete="off" spellcheck="false" placeholder="Rechercher un lieu, une nation…" aria-label="Recherche de lieu" />
+    <ul id="cmdk-list"></ul>
+    <div class="cmdk__hint"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>↵</kbd> ouvrir · <kbd>esc</kbd> fermer</div>
+  </div>
+</div>
+
+<!-- timeline scrubber -->
+<div id="timeline" role="group" aria-label="Frise chronologique">
+  <input id="timeline-range" type="range" min="0" max="2" step="1" value="0" aria-label="Époque" />
+  <div class="timeline__marks">
+    <span>Partie I</span>
+    <span>Shippūden</span>
+    <span>Boruto</span>
+  </div>
+</div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

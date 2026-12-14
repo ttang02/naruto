@@ -133,15 +133,27 @@
   }
 
   // LAND OF FIRE: pagoda, sacred grove and vermilion traversal language.
-  const konoha=groupAt(silhouetteLayer,'Land of Fire - forest temple silhouette',[-3,0,-4]);
-  pagoda(konoha,{name:'Konoha forest temple',position:[-4.8,1.28,-1.2],levels:4,scale:0.78});
-  const sacredTree=groupAt(konoha,'Konoha tree sanctuary',[4.3,1.25,-2.8]);
+  // Village-local positions come from the shared plan (src/data/konoha-plan.js),
+  // whose origin is the Hokage tower — the same point these groups sit on.
+  const konohaPlan=NarutoKonohaPlan;
+  const konohaOrigin=[konohaPlan.CENTER.x,0,konohaPlan.CENTER.z];
+  const konoha=groupAt(silhouetteLayer,'Land of Fire - forest temple silhouette',konohaOrigin);
+  const temple=konohaPlan.landmark('forest-temple');
+  pagoda(konoha,{name:'Konoha forest temple',position:[temple.x,1.28,temple.z],levels:4,scale:0.78});
+  // The sacred cedar stands in the forest outside the south-west wall: inside,
+  // its canopy covered a block of houses.
+  const sacredTree=groupAt(konoha,'Konoha tree sanctuary',[-8.5,1.25,6.2]);
   mesh(sacredTree,new THREE.CylinderGeometry(0.42,0.62,4.6,9),MAT.timber,[0,2.3,0],[],[],'Konoha sacred cedar trunk');
   [[0,4.6,0],[-1,4.3,0.1],[1,4.35,-0.1],[-0.45,5.2,0.2],[0.5,5.05,-0.2]].forEach((p,i)=>mesh(sacredTree,new THREE.IcosahedronGeometry(1.15-(i%2)*0.12,1),i%2?MAT.foliageHi:MAT.foliage,p,[],[1.2,0.75,1],'Konoha sacred cedar canopy'));
-  const konohaDetail=groupAt(regionalLayer,'Land of Fire - bridges and shrines',[-3,0,-4]);
-  deckBetween(konohaDetail,[-3.2,1.5,2.4],[2.7,1.5,2.4],0.58,MAT.vermilion,'Konoha vermilion bridge');
-  torii(konohaDetail,[0,1.48,3.05],0.8,'Konoha riverside torii');
-  lanternLine(konohaDetail,[-3.0,1.82,2.15],[2.7,1.82,2.15],8,MAT.rainGlow,'Konoha bridge lantern');
+  const konohaDetail=groupAt(regionalLayer,'Land of Fire - bridges and shrines',konohaOrigin);
+  // The processional way: main gate, lanterns, torii, then the vermilion
+  // bridge where the avenue crosses the canal, then the tower.
+  const avenueBridge=konohaPlan.bridges().find(bridge=>bridge.street==='avenue');
+  const span=konohaPlan.CANAL.half+0.36;
+  deckBetween(konohaDetail,[avenueBridge.x,1.32,avenueBridge.z-span],[avenueBridge.x,1.32,avenueBridge.z+span],0.92,MAT.vermilion,'Konoha vermilion bridge');
+  [-0.46,0.46].forEach(side=>beamBetween(konohaDetail,[avenueBridge.x+side,1.52,avenueBridge.z-span],[avenueBridge.x+side,1.52,avenueBridge.z+span],0.03,MAT.vermilion,'Konoha vermilion bridge rail'));
+  torii(konohaDetail,[0,1.22,avenueBridge.z+span+0.42],0.8,'Konoha avenue torii');
+  [-0.36,0.36].forEach(side=>lanternLine(konohaDetail,[side,1.52,4.25],[side,1.52,6.05],4,MAT.rainGlow,'Konoha avenue lantern'));
 
   // LAND OF WIND: circular defensive court and thin wind-catching towers.
   const suna=groupAt(silhouetteLayer,'Land of Wind - circular fortress silhouette',[-32,0,15]);

@@ -1053,32 +1053,37 @@ function makeStorm(cx, cy){
 // (stylized homage, deliberately faceless — not a likeness of any character)
 function makeValleyEnd(cx, cy){
   const g = new THREE.Group();
+  g.name = 'Valley of the End';
   const cz = -cy;
   const mat = new THREE.MeshStandardMaterial({color:0x8a7c66, roughness:0.95, flatShading:true});
   const matD = new THREE.MeshStandardMaterial({color:0x6f6453, roughness:1, flatShading:true});
   for(const s of [-1, 1]){
     const bx = cx + s*2.9;
+    // One group per statue, so a hero asset can stand in for it (docs/hero-assets.md).
+    const statue = new THREE.Group();
+    statue.name = `Valley of the End - ${s < 0 ? 'west' : 'east'} statue`;
+    g.add(statue);
     // plinth
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 0.9, 8), matD);
-    plinth.position.set(bx, 1.05, cz); g.add(plinth);
+    plinth.position.set(bx, 1.05, cz); statue.add(plinth);
     // robed tapered body
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 1.15, 3.5, 10), mat);
-    body.position.set(bx, 3.2, cz); g.add(body);
+    body.position.set(bx, 3.2, cz); statue.add(body);
     // robe folds
-    for(let i=0;i<3;i++){ const fold=new THREE.Mesh(new THREE.BoxGeometry(0.16,3.0,0.12),matD); fold.position.set(bx-0.4+i*0.4,3.1,cz+0.95); g.add(fold); }
+    for(let i=0;i<3;i++){ const fold=new THREE.Mesh(new THREE.BoxGeometry(0.16,3.0,0.12),matD); fold.position.set(bx-0.4+i*0.4,3.1,cz+0.95); statue.add(fold); }
     // shoulders + smooth head (no face) + topknot
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.95,12,8), mat); sh.scale.set(1.35,0.7,0.95); sh.position.set(bx,4.85,cz); g.add(sh);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.52,12,10), mat); head.position.set(bx,5.6,cz); g.add(head);
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.24,8,6), matD); knot.position.set(bx,6.1,cz); g.add(knot);
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.95,12,8), mat); sh.scale.set(1.35,0.7,0.95); sh.position.set(bx,4.85,cz); statue.add(sh);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.52,12,10), mat); head.position.set(bx,5.6,cz); statue.add(head);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.24,8,6), matD); knot.position.set(bx,6.1,cz); statue.add(knot);
     // arm raised toward the center (the iconic clash pose), hand meeting over the falls
     const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,1.7,8), mat);
-    upper.position.set(bx - s*0.9, 4.8, cz+0.2); upper.rotation.z = s*1.15; g.add(upper);
+    upper.position.set(bx - s*0.9, 4.8, cz+0.2); upper.rotation.z = s*1.15; statue.add(upper);
     const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.26,1.6,8), mat);
-    fore.position.set(bx - s*1.95, 5.05, cz+0.35); fore.rotation.z = s*1.5; g.add(fore);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.3,10,8), mat); hand.position.set(bx - s*2.6, 5.1, cz+0.4); g.add(hand);
+    fore.position.set(bx - s*1.95, 5.05, cz+0.35); fore.rotation.z = s*1.5; statue.add(fore);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.3,10,8), mat); hand.position.set(bx - s*2.6, 5.1, cz+0.4); statue.add(hand);
     // other arm resting down the side
     const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.26,2.3,8), mat);
-    arm2.position.set(bx + s*0.92, 3.8, cz+0.12); arm2.rotation.z = s*0.25; g.add(arm2);
+    arm2.position.set(bx + s*0.92, 3.8, cz+0.12); arm2.rotation.z = s*0.25; statue.add(arm2);
   }
   // vertical waterfall sheet between the statues
   const fall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4),
@@ -1375,7 +1380,7 @@ function makeHokageRock(cx, cy){
 
 /* ---------- villages (episode-accurate stylizations) ---------- */
 
-// Konohagakure — massive oval walled city w/ Hokage rock cliff, dense urban grid, rivers
+// Konohagakure — oval walled city under the Hokage rock, laid out by src/data/konoha-plan.js
 function makeKonohaVillage(cx, cy){
   const g = new THREE.Group();
   const cz = -cy;
@@ -1384,14 +1389,8 @@ function makeKonohaVillage(cx, cy){
   const wallM = new THREE.MeshStandardMaterial({color:0x8a7c60, roughness:0.95, flatShading:true});
   const wallCapM = new THREE.MeshStandardMaterial({color:0xb8a878, roughness:0.85});
   const groundM = new THREE.MeshStandardMaterial({color:0x9bb978, roughness:1});
-  const dirtM = new THREE.MeshStandardMaterial({color:0xa89070, roughness:1});
   const riverM = new THREE.MeshStandardMaterial({color:0x6b9cb8, roughness:0.5, metalness:0.15, emissive:0x3a5a7a, emissiveIntensity:0.18});
-  const bldM = new THREE.MeshStandardMaterial({color:0xd4c198, roughness:0.85});
-  const bldM2 = new THREE.MeshStandardMaterial({color:0xc4a878, roughness:0.85});
-  const roofM = new THREE.MeshStandardMaterial({color:0x9a3a28, roughness:0.85, flatShading:true});
-  const roofM2 = new THREE.MeshStandardMaterial({color:0x7a4a32, roughness:0.85, flatShading:true});
   const towerM = new THREE.MeshStandardMaterial({color:0xefe5cf, roughness:0.85});
-  const conM = new THREE.MeshStandardMaterial({color:0xc04026, roughness:0.85});
   const cliffM = new THREE.MeshStandardMaterial({color:0xc2a061, roughness:1, flatShading:true});
   const cliffDark = new THREE.MeshStandardMaterial({color:0x9c7b46, roughness:1, flatShading:true});
 
@@ -1436,104 +1435,166 @@ function makeKonohaVillage(cx, cy){
     }
   });
 
-  // rivers — winding lines crossing city diagonally
-  const riverPaths = [
-    [[-7,-5],[-3,-1],[1,3],[6,5]],
-    [[-6,4],[-1,2],[3,-1],[7,-4]],
-    [[0,-7],[0.5,-3],[-0.5,2],[0,7]],
-    [[-7,1],[-2,0.5],[3,1.5],[7,1]],
-  ];
-  riverPaths.forEach(path=>{
-    for(let i=0;i<path.length-1;i++){
-      const [ax,ay] = path[i], [bx,by] = path[i+1];
-      const len = Math.hypot(bx-ax, by-ay);
-      const r = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.35), riverM);
-      r.rotation.x = -Math.PI/2;
-      const mx = (ax+bx)/2, my = (ay+by)/2;
-      r.position.set(cx+mx, 1.225, cz+my);
-      r.rotation.z = Math.atan2(by-ay, bx-ax);
-      g.add(r);
+  /* Everything inside the wall now comes from one plan (src/data/konoha-plan.js):
+     streets and the canal, then the landmarks' lots, then houses on what is
+     left. The plan is checked in Node; this only gives it a shape. */
+  const plan = NarutoKonohaPlan;
+  const gy = plan.GROUND_Y;
+
+  // A flat strip from a to b, `half` wide on each side, `lift` above the ground.
+  function strip(a, b, half, material, lift, overlap = 0){
+    const dx = b[0]-a[0], dz = b[1]-a[1];
+    const length = Math.hypot(dx, dz) + overlap*2;
+    const geo = new THREE.PlaneGeometry(length, half*2);
+    geo.rotateX(-Math.PI/2);
+    geo.rotateY(-Math.atan2(dz, dx));
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(cx + (a[0]+b[0])/2, gy + lift, cz + (a[1]+b[1])/2);
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  }
+
+  // The plaza the avenue and the cross street open onto.
+  const pavedM = new THREE.MeshStandardMaterial({color:0xd3c29a, roughness:1});
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), pavedM);
+  plaza.rotation.x = -Math.PI/2; plaza.position.set(cx, gy + 0.0135, cz); g.add(plaza);
+
+  // Streets: the avenue is paved and sits a hair above the dirt lanes it
+  // crosses, so the two never fight for the same pixels.
+  const laneM = new THREE.MeshStandardMaterial({color:0xb59c74, roughness:1});
+  plan.STREETS.forEach(street=>{
+    const avenue = street.kind === 'avenue';
+    for(let i=0;i<street.points.length-1;i++){
+      strip(street.points[i], street.points[i+1], street.half, avenue ? pavedM : laneM, avenue ? 0.02 : 0.017, street.half*0.5);
     }
   });
 
-  // radial roads (dirt) — 6 spokes from center
-  for(let i=0;i<8;i++){
-    const a = (i/8)*Math.PI*2;
-    const len = R-1;
-    const rd = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.28), dirtM);
-    rd.rotation.x = -Math.PI/2;
-    rd.position.set(cx + Math.cos(a)*len/2, 1.218, cz + Math.sin(a)*len/2*(Rb/R));
-    rd.rotation.z = -a;
-    g.add(rd);
+  // The canal: stone banks under a strip of water.
+  const bankM = new THREE.MeshStandardMaterial({color:0x8c8573, roughness:1, flatShading:true});
+  for(let i=0;i<plan.CANAL.points.length-1;i++){
+    const a = plan.CANAL.points[i], b = plan.CANAL.points[i+1];
+    strip(a, b, plan.CANAL.half + 0.08, bankM, 0.021, 0.05);
+    strip(a, b, plan.CANAL.half, riverM, 0.024, 0.05);
   }
 
-  // dense buildings (instanced) — fill the oval, avoid Hokage rock north
-  const bldGeoSmall = new THREE.BoxGeometry(0.5, 1, 0.5);
-  const bldGeoTall = new THREE.BoxGeometry(0.42, 1, 0.42);
-  const roofGeoPyr = new THREE.ConeGeometry(0.42, 0.3, 4);
-  const N = 320;
-  const bldInst = new THREE.InstancedMesh(bldGeoSmall, bldM, N);
-  const bldInst2 = new THREE.InstancedMesh(bldGeoTall, bldM2, N);
-  const roofInst = new THREE.InstancedMesh(roofGeoPyr, roofM, N);
-  const roofInst2 = new THREE.InstancedMesh(roofGeoPyr, roofM2, N);
+  // Timber footbridges where a lane crosses the canal. The avenue's crossing
+  // is the vermilion bridge in reference-world-design.js.
+  const plankM = new THREE.MeshStandardMaterial({color:0x7a5a3a, roughness:0.9, flatShading:true});
+  const seenBridge = new Set();
+  plan.bridges().forEach(bridge=>{
+    const key = `${bridge.x.toFixed(2)},${bridge.z.toFixed(2)}`;
+    if(bridge.kind === 'avenue' || seenBridge.has(key)) return;
+    seenBridge.add(key);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(plan.CANAL.half*2 + 0.34, 0.05, bridge.half*2 + 0.06), plankM);
+    deck.position.set(cx + bridge.x, gy + 0.06, cz + bridge.z);
+    // The deck's long side follows the lane, across the water.
+    deck.rotation.y = -bridge.angle;
+    g.add(deck);
+  });
+
+  /* Houses: one instanced mesh per material, so every house in the village
+     costs eight draw calls in all. Walls come in two plasters; roofs are hipped
+     tile, hipped umber, gabled slate, gabled tile, or flat with a round water
+     tank — the skyline Konoha is recognised by. */
+  const houses = plan.planHouses();
+
+  function gableGeometry(){
+    // A unit prism: 1 × 1 base at y = −0.5, ridge along x at y = +0.5.
+    const p = [
+      [-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,0.5,0],
+      [-0.5,-0.5,-0.5],[0.5,0.5,0],[-0.5,0.5,0],
+      [-0.5,-0.5,0.5],[0.5,0.5,0],[0.5,-0.5,0.5],
+      [-0.5,-0.5,0.5],[-0.5,0.5,0],[0.5,0.5,0],
+      [-0.5,-0.5,-0.5],[-0.5,0.5,0],[-0.5,-0.5,0.5],
+      [0.5,-0.5,-0.5],[0.5,-0.5,0.5],[0.5,0.5,0],
+    ];
+    // Wind every face outward rather than trusting the table above.
+    const out = [];
+    const inside = new THREE.Vector3(0,-0.2,0);
+    for(let i=0;i<p.length;i+=3){
+      let [a,b,c] = [p[i],p[i+1],p[i+2]].map(v=>new THREE.Vector3(...v));
+      const n = new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a));
+      const centroid = a.clone().add(b).add(c).divideScalar(3);
+      if(n.dot(centroid.sub(inside)) < 0) [b,c] = [c,b];
+      out.push(...a.toArray(), ...b.toArray(), ...c.toArray());
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const hipGeo = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4);
+  hipGeo.rotateY(Math.PI/4);
+  const gableGeo = gableGeometry();
+  const roofShapes = {
+    'hip-tile': [hipGeo, new THREE.MeshStandardMaterial({color:0xb24c31, roughness:0.85, flatShading:true})],
+    'hip-umber': [hipGeo, new THREE.MeshStandardMaterial({color:0x7d5439, roughness:0.85, flatShading:true})],
+    'gable-slate': [gableGeo, new THREE.MeshStandardMaterial({color:0x5a7c90, roughness:0.8, flatShading:true})],
+    'gable-tile': [gableGeo, new THREE.MeshStandardMaterial({color:0xa9442c, roughness:0.85, flatShading:true})],
+  };
+  const wallMaterials = [
+    new THREE.MeshStandardMaterial({color:0xe7dabb, roughness:0.88}),
+    new THREE.MeshStandardMaterial({color:0xd9c096, roughness:0.88}),
+  ];
+  const slabM = new THREE.MeshStandardMaterial({color:0xc4b89e, roughness:0.92});
+  const tankM = new THREE.MeshStandardMaterial({color:0xaebfba, roughness:0.7});
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const tankGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+
+  const buckets = new Map();
+  function bucket(key, geometry, material){
+    if(!buckets.has(key)) buckets.set(key, {geometry, material, matrices:[]});
+    return buckets.get(key).matrices;
+  }
   const dm = new THREE.Object3D();
-  let n1=0, n2=0, r1=0, r2=0, guard=0;
-  while((n1+n2) < N && guard < N*5){
-    guard++;
-    const ang = Math.random()*Math.PI*2;
-    const rr = Math.sqrt(Math.random()) * 0.92;
-    const dx = Math.cos(ang)*rr*(R-1.2);
-    const dz = Math.sin(ang)*rr*(Rb-1.2);
-    // skip area near central tower
-    if(Math.hypot(dx,dz) < 1.4) continue;
-    const h = 0.35 + Math.random()*0.55;
-    const rotY = Math.floor(Math.random()*4) * (Math.PI/2) + (Math.random()-0.5)*0.2;
-    const useTall = Math.random()>0.55;
-    dm.position.set(cx+dx, 1.2+h/2, cz+dz);
-    dm.rotation.set(0, rotY, 0);
-    const sx = 0.85+Math.random()*0.4;
-    const sz = 0.85+Math.random()*0.4;
-    dm.scale.set(sx, h, sz);
-    dm.updateMatrix();
-    if(useTall){
-      bldInst2.setMatrixAt(n2++, dm.matrix);
-    } else {
-      bldInst.setMatrixAt(n1++, dm.matrix);
-    }
-    // roof
-    dm.position.y = 1.2+h+0.14;
-    dm.scale.set(sx*1.08, 1, sz*1.08);
-    dm.updateMatrix();
-    if(Math.random()>0.4){
-      roofInst.setMatrixAt(r1++, dm.matrix);
-    } else {
-      roofInst2.setMatrixAt(r2++, dm.matrix);
-    }
+  function push(list, x, y, z, rot, sx, sy, sz){
+    dm.position.set(x, y, z); dm.rotation.set(0, rot, 0); dm.scale.set(sx, sy, sz);
+    dm.updateMatrix(); list.push(dm.matrix.clone());
   }
-  bldInst.count = n1; bldInst2.count = n2; roofInst.count = r1; roofInst2.count = r2;
-  bldInst.instanceMatrix.needsUpdate = true;
-  bldInst2.instanceMatrix.needsUpdate = true;
-  roofInst.instanceMatrix.needsUpdate = true;
-  roofInst2.instanceMatrix.needsUpdate = true;
-  g.add(bldInst); g.add(bldInst2); g.add(roofInst); g.add(roofInst2);
 
-  // Canon skyline accents — Konoha mixes compact houses with rounded civic
-  // towers and blue/red roofs rather than repeating one roof type everywhere.
+  houses.forEach((house, index)=>{
+    const x = cx + house.x, z = cz + house.z;
+    const plaster = index%3===0 ? 1 : 0;
+    push(bucket(`wall-${plaster}`, unitBox, wallMaterials[plaster]), x, gy + house.h/2, z, house.rot, house.w, house.h, house.d);
+    if(house.roof === 'flat'){
+      push(bucket('slab', unitBox, slabM), x, gy + house.h + 0.03, z, house.rot, house.w*1.05, 0.06, house.d*1.05);
+      if(house.tank){
+        // On the roof, toward one corner, in the house's own frame.
+        const c = Math.cos(house.rot), s = Math.sin(house.rot);
+        const lx = house.w*0.2, lz = house.d*0.14;
+        push(bucket('tank', tankGeo, tankM), x + lx*c + lz*s, gy + house.h + 0.15, z - lx*s + lz*c, 0, 0.19, 0.18, 0.19);
+      }
+      return;
+    }
+    const gable = house.roof.startsWith('gable');
+    const rh = gable ? 0.2 + house.d*0.18 : 0.18 + house.w*0.16;
+    const [geometry, material] = roofShapes[house.roof];
+    push(bucket(house.roof, geometry, material), x, gy + house.h + rh/2, z, house.rot, house.w*1.12, rh, house.d*(gable?1.16:1.12));
+  });
+
+  buckets.forEach((entry, key)=>{
+    const mesh = new THREE.InstancedMesh(entry.geometry, entry.material, entry.matrices.length);
+    entry.matrices.forEach((matrix, i)=>mesh.setMatrixAt(i, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.name = `Konoha houses - ${key}`;
+    g.add(mesh);
+  });
+
+  // Canon skyline accents — the round civic buildings with blue and green
+  // domes, on the corner lots the plan keeps for them.
   const canonTowerM = new THREE.MeshStandardMaterial({color:0xd9cfad, roughness:0.86});
   const canonBlueM = new THREE.MeshStandardMaterial({color:0x416f86, roughness:0.78, emissive:0x132f3c, emissiveIntensity:0.12});
   const canonGreenM = new THREE.MeshStandardMaterial({color:0x5f7650, roughness:0.84});
-  for(let i=0;i<18;i++){
-    const a = (i/18)*Math.PI*2 + (i%3)*0.12;
-    const rr = 2.2 + (i%4)*1.18;
-    const x = cx + Math.cos(a)*rr;
-    const z = cz + Math.sin(a)*rr*(Rb/R);
-    const h = 0.72 + (i%3)*0.22;
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.31,h,10),canonTowerM);
-    body.position.set(x,1.2+h/2,z); g.add(body);
-    const domeMat = i%3===0 ? canonGreenM : canonBlueM;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32,12,7,0,Math.PI*2,0,Math.PI/2),domeMat);
-    dome.position.set(x,1.2+h,z); g.add(dome);
-  }
+  plan.CIVIC.forEach((civic, i)=>{
+    const h = 0.78 + (i%3)*0.2;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(civic.r*0.82, civic.r*0.95, h, 12), canonTowerM);
+    body.position.set(cx + civic.x, gy + h/2, cz + civic.z); g.add(body);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(civic.r, 14, 7, 0, Math.PI*2, 0, Math.PI/2), civic.dome === 'green' ? canonGreenM : canonBlueM);
+    dome.position.set(cx + civic.x, gy + h, cz + civic.z); g.add(dome);
+  });
 
   // Hokage residence — red drum tower with white dome + 火 emblem (anime-accurate)
   const redM = new THREE.MeshStandardMaterial({color:0xc0392b, roughness:0.7});
@@ -2766,6 +2827,15 @@ const konohaDetailLabels = [];
   const crossM = new THREE.MeshStandardMaterial({color:0xc0392b, roughness:0.7});
   const dirtM2 = new THREE.MeshStandardMaterial({color:0x9c7f56, roughness:1});
   const poleM = new THREE.MeshStandardMaterial({color:0x5a3d22, roughness:0.9});
+  // Window bands: a blank box reads as a crate at this scale; a row of glass
+  // per storey reads as a building.
+  const glassM = new THREE.MeshStandardMaterial({color:0x3f525c, roughness:0.38, metalness:0.1});
+  function windowBands(grp, w, d, heights){
+    heights.forEach(y=>{
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.15, d + 0.02), glassM);
+      band.position.set(0, gy + y, 0); grp.add(band);
+    });
+  }
 
   function addLabel(x, y, z, text){
     const el = document.createElement('div');
@@ -2780,21 +2850,25 @@ const konohaDetailLabels = [];
 
   // --- Ichiraku Ramen — small noodle stand ---
   {
-    const wx = cx - 6, wz = cz - 1;
+    const lot = NarutoKonohaPlan.landmark('ichiraku');
+    const wx = cx + lot.x, wz = cz + lot.z;
     const grp = new THREE.Group();
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 0.7), woodM);
-    counter.position.set(0, gy+0.35, 0); grp.add(counter);
-    const awning = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.7, 4), roofRedM);
-    awning.rotation.y = Math.PI/4; awning.scale.set(1.15, 0.4, 0.55);
-    awning.position.set(0, gy+1.45, -0.2); grp.add(awning);
-    [-0.9, 0.9].forEach(ox=>{
+    grp.name = 'Konoha landmark - Ichiraku';
+    // A stall, not a hall: Ichiraku seats eight at its counter.
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 0.6), woodM);
+    counter.position.set(0, gy+0.3, 0); grp.add(counter);
+    // A sloped board awning, lower toward the cross street it serves.
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.85), roofRedM);
+    awning.rotation.x = 0.32;
+    awning.position.set(0, gy+1.48, -0.12); grp.add(awning);
+    [-0.75, 0.75].forEach(ox=>{
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.3, 6), woodM);
       post.position.set(ox, gy+0.95, -0.3); grp.add(post);
     });
-    const noren = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.55), norenM);
+    const noren = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.5), norenM);
     noren.position.set(0, gy+1.15, -0.32); grp.add(noren);
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), lanternM);
-    lantern.position.set(1.15, gy+1.3, -0.05); grp.add(lantern);
+    lantern.position.set(0.92, gy+1.3, -0.05); grp.add(lantern);
     grp.position.set(wx, 0, wz);
     konohaDetails.add(grp);
     addLabel(wx, gy+2.1, wz, '一楽 Ichiraku');
@@ -2802,32 +2876,44 @@ const konohaDetailLabels = [];
 
   // --- Académie ninja — 2-story beige building, pointed roof, small courtyard ---
   {
-    const wx = cx + 5.5, wz = cz - 3.2;
+    const lot = NarutoKonohaPlan.landmark('academy');
+    const wx = cx + lot.x, wz = cz + lot.z;
     const grp = new THREE.Group();
     const bld = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 2.0), beigeM);
     bld.position.set(0, gy+0.8, 0); grp.add(bld);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.05, 4), acadRoofM);
-    roof.rotation.y = Math.PI/4;
-    roof.position.set(0, gy+1.6+0.52, 0); grp.add(roof);
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 2.6), courtM);
-    court.rotation.x = -Math.PI/2; court.position.set(0, gy+0.005, 1.9); grp.add(court);
+    windowBands(grp, 2.6, 2.0, [0.5, 1.15]);
+    // A hipped roof fitted to the walls, with a modest overhang. It used to be
+    // a cone twice the building's width, which read as a red sheet from above.
+    const roofGeo = new THREE.ConeGeometry(Math.SQRT1_2, 0.9, 4);
+    roofGeo.rotateY(Math.PI/4);
+    const roof = new THREE.Mesh(roofGeo, acadRoofM);
+    roof.scale.set(2.9, 1, 2.3);
+    roof.position.set(0, gy+1.6+0.45, 0); grp.add(roof);
+    // The yard sits in front, toward the cross street.
+    const court = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), courtM);
+    court.rotation.x = -Math.PI/2; court.position.set(0, gy+0.012, 1.25); grp.add(court);
     grp.position.set(wx, 0, wz);
     konohaDetails.add(grp);
-    addLabel(wx, gy+2.9, wz, '忍者アカデミー Académie');
+    addLabel(wx, gy+2.7, wz, '忍者アカデミー Académie');
   }
 
   // --- Hôpital — wide flat-roofed white/cream building with red cross ---
   {
-    const wx = cx - 4, wz = cz + 4.5;
+    const lot = NarutoKonohaPlan.landmark('hospital');
+    const wx = cx + lot.x, wz = cz + lot.z;
     const grp = new THREE.Group();
-    const bld = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 2.2), hospM);
-    bld.position.set(0, gy+0.6, 0); grp.add(bld);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.12, 2.32), hospM);
-    roof.position.set(0, gy+1.2+0.06, 0); grp.add(roof);
-    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.05), crossM);
-    crossV.position.set(0, gy+1.0, 1.13); grp.add(crossV);
-    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.05), crossM);
-    crossH.position.set(0, gy+1.0, 1.13); grp.add(crossH);
+    // Sized by its lot, so the plan's checks cover the building itself.
+    const hw = lot.hx*2, hd = lot.hz*2;
+    const bld = new THREE.Mesh(new THREE.BoxGeometry(hw, 1.5, hd), hospM);
+    bld.position.set(0, gy+0.75, 0); grp.add(bld);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.12, 0.12, hd + 0.12), hospM);
+    roof.position.set(0, gy+1.5+0.06, 0); grp.add(roof);
+    windowBands(grp, hw, hd, [0.33, 1.22]);
+    // The red cross sits between the two rows of windows, facing the lane.
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.05), crossM);
+    crossV.position.set(0, gy+0.78, -lot.hz - 0.03); grp.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.05), crossM);
+    crossH.position.set(0, gy+0.78, -lot.hz - 0.03); grp.add(crossH);
     grp.position.set(wx, 0, wz);
     konohaDetails.add(grp);
     addLabel(wx, gy+2.1, wz, '病院 Hôpital');
@@ -2835,9 +2921,10 @@ const konohaDetailLabels = [];
 
   // --- Terrain d'entraînement — three wooden posts on a dirt disc (bell test stumps) ---
   {
-    const wx = cx + 4.3, wz = cz + 4.4;
+    const lot = NarutoKonohaPlan.landmark('training-ground');
+    const wx = cx + lot.x, wz = cz + lot.z;
     const grp = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 20), dirtM2);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(lot.r - 0.05, 24), dirtM2);
     disc.rotation.x = -Math.PI/2; disc.position.set(0, gy+0.005, 0); grp.add(disc);
     [-0.6, 0, 0.6].forEach(px=>{
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.0, 8), poleM);

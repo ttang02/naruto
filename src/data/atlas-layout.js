@@ -87,10 +87,14 @@ const ATLAS_RIVER_PATHS=[
   [[30,-31],[32,-36],[31,-42],[33,-48]],
 ];
 
+/* The three roads out of Konoha start at its gates. They used to meet at the
+   Hokage tower, which drew two roads diagonally across the village and a third
+   straight through the Hokage rock. The northern road now leaves by the west
+   gate and rounds the rock. */
 const ATLAS_ROAD_PATHS=[
-  [[-32,-15],[-25,-10],[-18,-3],[-10,3],[-3,5]],
-  [[-3,5],[-5,12],[-4,20]],
-  [[-3,5],[2,1],[7,-6],[10,-14],[2,-21]],
+  [[-32,-15],[-25,-10],[-18,-3],[-14,2.4],[-12.6,4]],
+  [[-12.6,4],[-15.5,8.5],[-13,14.5],[-7,18.5],[-4,20]],
+  [[-3,-3.6],[2,-4.6],[7,-7],[10,-14],[2,-21]],
   [[18,10],[24,14],[30,17],[35,19]],
   [[34,-3],[42,-7],[50,-10]],
   [[66,13],[73,12],[81,10],[89,7],[96,4]],

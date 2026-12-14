@@ -61,6 +61,8 @@ const scene = new THREE.Scene();
    static batch once the world is built and needs the scene by name until this
    file becomes a module too (docs/modules-es.md). */
 globalThis.narutoScene = scene;
+// The hero-asset loader is a module and needs to refresh the shadow map.
+globalThis.narutoRenderer = renderer;
 scene.background = new THREE.Color(PALETTE.bg);
 scene.fog = new THREE.Fog(PALETTE.bg, 145, 360);
 
@@ -644,7 +646,7 @@ const BIJUU = [
   {x:42,  z:7,   c:0x9a6ad9, o:[-2.2,-1],k:'slug',                nm:'Saiken',   ja:'六尾・犀犬', jin:'Utakata',    vil:'Kirigakure', nat:'Acide'},  // 6 · Kiri
   {x:-15, z:8,   c:0x4caf50, o:[0,0],    k:'beetle',              nm:'Chōmei',   ja:'七尾・重明', jin:'Fū',         vil:'Takigakure', nat:'Écailles aveuglantes'},  // 7 · Taki
   {x:35,  z:-19, c:0x7a3a9a, o:[-2.2,-1],k:'ox',                  nm:'Gyūki',    ja:'八尾・牛鬼', jin:'Killer Bee', vil:'Kumogakure', nat:'Encre / tentacules'},  // 8 · Kumo
-  {x:-3,  z:-5,  c:0xff7a1a, o:[0,0],    k:'fox',    m2:0xfff0d0, nm:'Kurama',   ja:'九尾・九喇嘛', jin:'Naruto Uzumaki', vil:'Konohagakure', nat:'Chakra colossal'}, // 9 · Konoha
+  {x:-3,  z:-5,  c:0xff7a1a, o:[12.6,-1.5], k:'fox',    m2:0xfff0d0, nm:'Kurama',   ja:'九尾・九喇嘛', jin:'Naruto Uzumaki', vil:'Konohagakure', nat:'Chakra colossal'}, // 9 · Konoha
 ];
 const _bijuu = [];
 function _digitTex(txt){

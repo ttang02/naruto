@@ -16,6 +16,7 @@ import gsap from 'gsap';
 import './data/world.js';
 import './data/atlas-layout.js';
 import './data/lore.js';
+import './data/konoha-plan.js';
 import './core/day-night.js';
 import './core/journey-state.js';
 import './core/render-state.js';
@@ -30,10 +31,11 @@ import './features/palette-search.js';
 import './features/shortcuts.js';
 import './features/view-url.js';
 import { runStaticBatch } from './core/static-batcher.js';
+import { loadHeroAssets } from './world/hero-assets.js';
 
 Object.assign(window, { THREE, OrbitControls, CSS2DRenderer, CSS2DObject, EffectComposer, RenderPass, UnrealBloomPass, GLTFExporter, BufferGeometryUtils, gsap });
 
-const BUILD_VERSION = 'atlas-2026.09.11.10';
+const BUILD_VERSION = 'atlas-2026.12.01.3';
 document.documentElement.dataset.build = BUILD_VERSION;
 
 /* Still classic scripts, still order-dependent: they share one lexical scope,
@@ -76,6 +78,8 @@ try {
     if (chunk === './core/render-loop.js') runStaticBatch(globalThis.narutoScene);
     await loadClassicScript(chunk);
   }
+  // Generated assets arrive after the world is up and never hold it back.
+  loadHeroAssets(globalThis.narutoScene, { version: BUILD_VERSION });
 } catch (error) {
   console.error(error);
   document.getElementById('boot-error')?.style.setProperty('display', 'flex');

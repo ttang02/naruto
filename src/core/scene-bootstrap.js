@@ -1088,6 +1088,7 @@ const shunshinEl = document.createElement('div');
 shunshinEl.id = 'shunshin';
 document.body.appendChild(shunshinEl);
 function playShunshin(){
+  if(reducedMotion) return;
   shunshinEl.classList.remove('is-playing');
   void shunshinEl.offsetWidth; // restart animation
   shunshinEl.classList.add('is-playing');

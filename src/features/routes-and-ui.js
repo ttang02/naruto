@@ -377,6 +377,10 @@ function updateDiscoveryUI(){
   });
 }
 
+// The Carnet view reads the collection from here rather than from storage, so
+// it always matches what the dossier badge is counting.
+globalThis.narutoDiscoveries = () => [...discoveredLocations];
+
 function markLocationDiscovered(id){
   if(!discoverableIds.includes(id) || discoveredLocations.has(id)) return;
   discoveredLocations.add(id);
@@ -466,6 +470,10 @@ function moveStepCursor(li){
 let selectedId = null;
 
 let _dossierSwapTimer = null;
+// Matches the CSS fade on .dossier.is-swapping; a mismatch swaps the text
+// mid-fade and the panel never reaches full opacity.
+const DOSSIER_SWAP_MS = 150;
+let _lastDossierSwap = 0;
 function selectLocation(id, fly=false){
   const loc = LOCATIONS.find(l=>l.id===id);
   if(!loc) return;
@@ -502,7 +510,8 @@ function selectLocation(id, fly=false){
     }
     flyTo(new THREE.Vector3(loc.x, locationShot?.targetY ?? 0, -loc.z), focusDistance, locationShot || {});
     leafBurst(loc.x, -loc.z);
-    try{ history.replaceState(null,'','#loc='+id); }catch(_){}
+    // The address bar is written by view-url.js, which listens for the
+    // selection event and keeps the phase and the Center view alongside it.
   }
 
   // dossier crossfade: fade content out, swap, fade in
@@ -534,14 +543,22 @@ function selectLocation(id, fly=false){
     if(body){ body.style.animation='none'; void body.offsetWidth; body.style.animation=''; }
   };
   if(_dossierSwapTimer){ clearTimeout(_dossierSwapTimer); _dossierSwapTimer = null; }
-  if(dossierEl){
+  // A route fires a selection at every checkpoint, faster than the crossfade
+  // takes. Restarting the fade each time left the dossier permanently
+  // half-transparent, so a swap that lands inside the previous one replaces the
+  // content outright instead of fading again.
+  const _swapNow = performance.now();
+  const _tooSoon = _swapNow - _lastDossierSwap < DOSSIER_SWAP_MS * 2;
+  _lastDossierSwap = _swapNow;
+  if(dossierEl && !_tooSoon){
     dossierEl.classList.add('is-swapping');
     _dossierSwapTimer = setTimeout(()=>{
       fillDossier();
       dossierEl.classList.remove('is-swapping');
       _dossierSwapTimer = null;
-    }, 150);
+    }, DOSSIER_SWAP_MS);
   } else {
+    dossierEl?.classList.remove('is-swapping');
     fillDossier();
   }
 }
@@ -649,6 +666,9 @@ let currentPhase = 'p1';
 let _phaseFlashEl = null, _phaseInit = false;
 function phaseFlash(){
   if(!_phaseInit){ _phaseInit = true; return; }  // skip initial load
+  // A near-white wash over the whole viewport at 0.85. The global CSS
+  // reduced-motion rule would only make it snap on and off, which is worse.
+  if(reducedMotion) return;
   if(!_phaseFlashEl){
     _phaseFlashEl = document.createElement('div');
     _phaseFlashEl.style.cssText='position:fixed;inset:0;z-index:90;background:#f6eeda;opacity:0;pointer-events:none;transition:opacity 120ms ease-in';
@@ -664,7 +684,6 @@ function applyPhase(p){
   try{ localStorage.setItem('naruto.phase', p); }catch(_){}
   phaseFlash();
   playShunshin();
-  { const _ti = ['p1','p2','p3'].indexOf(p); const tr = document.getElementById('timeline-range'); if(tr && _ti>=0) tr.value = _ti; }
   phaseBtns.forEach(b=>{
     const on = b.dataset.phase === p;
     b.classList.toggle('is-active', on);
@@ -799,14 +818,6 @@ function tickAmbience(){
   if(btnSound) btnSound.title = 'Ambiance : ' + nearest.label;
 }
 
-/* ---------- timeline scrubber → phase ---------- */
-const timelineRange = $('#timeline-range');
-if(timelineRange){
-  timelineRange.addEventListener('input', ()=>{
-    const p = ['p1','p2','p3'][+timelineRange.value] || 'p1';
-    if(p !== currentPhase) applyPhase(p);
-  });
-}
 
 /* ---------- photo mode · sharingan vision · shareable link ---------- */
 function togglePhoto(){ document.body.classList.toggle('photo-mode'); }
@@ -854,6 +865,8 @@ if(speedSlider){
 
 /* keyboard shortcuts */
 window.addEventListener('keydown', e=>{
+  // Ctrl/Cmd+K reaches the palette even while a field has focus.
+  if((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')){ e.preventDefault(); openCmdk(); return; }
   if(e.target instanceof HTMLInputElement) return;
   const map = {'1':'p1','2':'p2','3':'p3','0':'all'};
   if(map[e.key]) applyPhase(map[e.key]);
@@ -876,30 +889,73 @@ window.addEventListener('keydown', e=>{
 const cmdkEl = $('#cmdk'), cmdkInput = $('#cmdk-input'), cmdkList = $('#cmdk-list');
 let cmdkResults = [], cmdkActive = 0;
 const SEARCHABLE = LOCATIONS.filter(l => l.name && l.id);
+const CENTER_VIEW_LABELS = {
+  explorer:'Explorer', missions:'Missions', scenes:'Scènes',
+  create:'Créer', world:'Monde', journal:'Carnet de voyage',
+};
+const CMDK_KIND_LABELS = { place:'Lieu', action:'Commande', view:'Vue' };
+
+/* The palette searches the world and the Shinobi Center together: the
+   twenty-five commands used to be reachable only by opening the right drawer.
+   Built on each keystroke because the registry's labels change with state. */
+function cmdkEntries(){
+  const entries = SEARCHABLE.map((l,index)=>({
+    kind:'place', id:l.id, label:l.name, hint:l.ja || l.nation || '',
+    terms:[l.name, l.ja, l.nation].filter(Boolean),
+    featured:index < 5,
+  }));
+  for(const view of Object.keys(CENTER_VIEW_LABELS)){
+    entries.push({
+      kind:'view', id:view, label:CENTER_VIEW_LABELS[view], hint:'Centre shinobi',
+      terms:[CENTER_VIEW_LABELS[view], 'Centre shinobi'],
+    });
+  }
+  for(const action of globalThis.shinobiActionRegistry?.all?.() || []){
+    entries.push({
+      kind:'action', id:action.id, label:action.label, hint:action.description || '',
+      terms:[action.label, action.description].filter(Boolean),
+    });
+  }
+  return entries;
+}
+
 function openCmdk(){ if(!cmdkEl) return; cmdkEl.classList.add('is-open'); cmdkInput.value=''; renderCmdk(''); cmdkInput.focus(); }
 function closeCmdk(){ if(!cmdkEl) return; cmdkEl.classList.remove('is-open'); cmdkInput.blur(); }
 function renderCmdk(q){
-  q = q.trim().toLowerCase();
-  cmdkResults = SEARCHABLE.filter(l => !q || (l.name+' '+(l.ja||'')+' '+(l.nation||'')).toLowerCase().includes(q)).slice(0,8);
+  cmdkResults = globalThis.NarutoPaletteSearch.search(q, cmdkEntries());
   cmdkActive = 0;
-  cmdkList.innerHTML = cmdkResults.map((l,i)=>
-    `<li class="${i===0?'is-active':''}" data-id="${l.id}"><span class="cmdk__name">${l.name}</span><span class="cmdk__ja">${l.ja||''}</span></li>`).join('');
+  cmdkList.innerHTML = cmdkResults.map((entry,i)=>
+    `<li class="${i===0?'is-active':''}" data-id="${entry.id}" data-kind="${entry.kind}" role="option" aria-selected="${i===0}">`
+    + `<span class="cmdk__name">${entry.label}</span>`
+    + `<span class="cmdk__ja">${entry.hint}</span>`
+    + `<span class="cmdk__kind">${CMDK_KIND_LABELS[entry.kind]}</span></li>`).join('');
 }
-function updCmdkActive(){ [...cmdkList.children].forEach((li,i)=> li.classList.toggle('is-active', i===cmdkActive)); }
-function chooseCmdk(id){ if(!id) return; closeCmdk(); selectLocation(id, true); }
+function updCmdkActive(){
+  [...cmdkList.children].forEach((li,i)=>{
+    li.classList.toggle('is-active', i===cmdkActive);
+    li.setAttribute('aria-selected', String(i===cmdkActive));
+  });
+}
+function chooseCmdk(id, kind){
+  if(!id) return;
+  closeCmdk();
+  if(kind === 'action'){ globalThis.shinobiActionRegistry?.execute(id); return; }
+  if(kind === 'view'){ globalThis.openShinobiCenter?.(id); return; }
+  selectLocation(id, true);
+}
 if(cmdkEl){
   cmdkInput.addEventListener('input', e=> renderCmdk(e.target.value));
   cmdkInput.addEventListener('keydown', e=>{
     if(e.key==='Escape') closeCmdk();
-    else if(e.key==='Enter'){ const r = cmdkResults[cmdkActive] || cmdkResults[0]; if(r) chooseCmdk(r.id); }
+    else if(e.key==='Enter'){ const r = cmdkResults[cmdkActive] || cmdkResults[0]; if(r) chooseCmdk(r.id, r.kind); }
     else if(e.key==='ArrowDown'){ e.preventDefault(); cmdkActive=Math.min(cmdkResults.length-1,cmdkActive+1); updCmdkActive(); }
     else if(e.key==='ArrowUp'){ e.preventDefault(); cmdkActive=Math.max(0,cmdkActive-1); updCmdkActive(); }
   });
-  cmdkList.addEventListener('click', e=>{ const li=e.target.closest('li'); if(li) chooseCmdk(li.dataset.id); });
+  cmdkList.addEventListener('click', e=>{ const li=e.target.closest('li'); if(li) chooseCmdk(li.dataset.id, li.dataset.kind); });
   cmdkEl.addEventListener('click', e=>{ if(e.target===cmdkEl) closeCmdk(); });
 }
 
-/* ---------- ancien encart d'aide "#onboard" retiré : remplacé par le tour guidé (src/features/tour.js) ---------- */
+/* ---------- ancien encart d'aide "#onboard" retiré : remplacé par le tour guidé (startTour, plus bas) ---------- */
 
 /* ---------- nation hover (reuse #tip) ---------- */
 const hoverRay = new THREE.Raycaster();

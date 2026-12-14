@@ -26,7 +26,7 @@
   let previousControlsEnabled = true;
   let activeView = 'explorer';
 
-  if (!center || !trigger || !closeButton || !scrim || !centerParams.has('center')) return;
+  if (!center || !trigger || !closeButton || !scrim) return;
 
   function getRegistry() {
     return global.shinobiActionRegistry || null;
@@ -34,6 +34,14 @@
 
   function setStatus(message) {
     if (status) status.textContent = message || '';
+  }
+
+  // The address bar mirrors the open view so a link can restore it.
+  function announceView() {
+    const open = center.classList.contains('is-open');
+    global.dispatchEvent(new CustomEvent('naruto:center-view', {
+      detail: { view: open ? activeView : null },
+    }));
   }
 
   function iconMarkup(name) {
@@ -52,6 +60,7 @@
     panels.forEach((panel) => {
       panel.hidden = panel.dataset.centerPanel !== activeView;
     });
+    announceView();
     renderShinobiCenter();
   }
 
@@ -100,11 +109,69 @@
     panel.appendChild(list);
   }
 
+  /* The travel journal. Discoveries were already counted and stored; this is
+     where the collection itself is finally readable. Selecting a place from
+     here flies to it, so the view doubles as an index of the world. */
+  function renderJournal(panel) {
+    const policy = global.NarutoJournalPolicy;
+    // LOCATIONS is a top-level const in a classic script: it lives in the
+    // shared lexical scope, not on `window`.
+    const locations = typeof LOCATIONS !== 'undefined' ? LOCATIONS : null;
+    if (!policy || !Array.isArray(locations)) {
+      renderActionGroup(panel, 'journal');
+      return;
+    }
+    const summary = policy.summarise(locations, global.narutoDiscoveries?.() || []);
+    panel.replaceChildren();
+
+    const header = document.createElement('div');
+    header.className = 'journal__head';
+    const goal = summary.nextRank
+      ? `Encore ${summary.remainingForNextRank} lieu${summary.remainingForNextRank > 1 ? 'x' : ''} pour ${summary.nextRank.label}.`
+      : 'Le monde entier est parcouru.';
+    header.innerHTML = `<div class="journal__rank"><strong>${summary.rank.label}</strong><span>${summary.found} / ${summary.total} lieux</span></div>`
+      + `<div class="journal__track"><span style="transform:scaleX(${summary.ratio})"></span></div>`
+      + `<p class="journal__goal">${goal}</p>`;
+    panel.appendChild(header);
+
+    for (const group of summary.nations) {
+      const section = document.createElement('section');
+      section.className = 'journal__nation';
+      section.innerHTML = `<h3>${group.nation}<span>${group.found}/${group.places.length}</span></h3>`;
+      const list = document.createElement('ul');
+      for (const place of group.places.filter((entry) => entry.found)) {
+        const item = document.createElement('li');
+        item.className = 'journal__place is-found';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.journalPlace = place.id;
+        button.textContent = place.name;
+        item.appendChild(button);
+        list.appendChild(item);
+      }
+      // Undiscovered places keep their names: one line says how many are left
+      // rather than a column of identical blanks.
+      const missing = group.places.length - group.found;
+      if (missing) {
+        const item = document.createElement('li');
+        item.className = 'journal__place';
+        item.innerHTML = `<span class="journal__unknown">${missing} lieu${missing > 1 ? 'x' : ''} à découvrir</span>`;
+        list.appendChild(item);
+      }
+      section.appendChild(list);
+      panel.appendChild(section);
+    }
+  }
+
   function renderShinobiCenter() {
     const panel = panels.find((item) => item.dataset.centerPanel === activeView);
     if (!panel) return;
     if (activeView === 'missions' && global.narutoMissions?.renderInto) {
       global.narutoMissions.renderInto(panel);
+      return;
+    }
+    if (activeView === 'journal') {
+      renderJournal(panel);
       return;
     }
     renderActionGroup(panel, activeView);
@@ -142,6 +209,7 @@
     center.setAttribute('aria-hidden', 'true');
     trigger.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('shinobi-center-open');
+    announceView();
     if (typeof controls !== 'undefined') controls.enabled = previousControlsEnabled;
     window.setTimeout(() => { scrim.hidden = true; }, 170);
     if (previousFocus instanceof HTMLElement) previousFocus.focus();
@@ -168,6 +236,15 @@
     }
   }
 
+  // Delegated once: renderJournal replaces the panel's children on every open.
+  const journalPanel = panels.find((panel) => panel.dataset.centerPanel === 'journal');
+  journalPanel?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-journal-place]');
+    if (!button || typeof selectLocation !== 'function') return;
+    selectLocation(button.dataset.journalPlace, true);
+    closeShinobiCenter();
+  });
+
   trigger.addEventListener('click', () => openShinobiCenter());
   closeButton.addEventListener('click', closeShinobiCenter);
   scrim.addEventListener('click', closeShinobiCenter);
@@ -183,6 +260,15 @@
     });
   });
   global.addEventListener('naruto:actions-changed', renderShinobiCenter);
+
+  // ?center=missions deep-links straight into a view; a bare ?center opens
+  // the Center on its default view.
+  if (centerParams.has('center')) {
+    openShinobiCenter(centerParams.get('center') || activeView);
+  } else {
+    selectView(activeView);
+  }
+
   global.openShinobiCenter = openShinobiCenter;
   global.closeShinobiCenter = closeShinobiCenter;
   global.renderShinobiCenter = renderShinobiCenter;

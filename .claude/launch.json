@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "naruto-map",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8081"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.cjs"],
       "port": 8081
     }
   ]

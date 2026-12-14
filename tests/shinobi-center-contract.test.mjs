@@ -4,14 +4,14 @@ import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
 
-test('the Shinobi Center exposes one accessible dialog and five views', async () => {
+test('the Shinobi Center exposes one accessible dialog and six views', async () => {
   const html = await readFile(new URL('index.html', root), 'utf8');
 
   assert.equal((html.match(/id="shinobi-center-trigger"/g) || []).length, 1);
   assert.match(html, /id="shinobi-center"[^>]*role="dialog"[^>]*aria-hidden="true"/);
   assert.match(html, /id="shinobi-center-scrim"/);
   assert.match(html, /role="tablist"/);
-  for (const view of ['explorer', 'missions', 'scenes', 'create', 'world']) {
+  for (const view of ['explorer', 'missions', 'scenes', 'create', 'world', 'journal']) {
     assert.match(html, new RegExp(`data-center-tab="${view}"`));
     assert.match(html, new RegExp(`data-center-panel="${view}"`));
   }

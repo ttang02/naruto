@@ -279,19 +279,34 @@ function tick(){
 /* ---------- start ---------- */
 
 renderJourney('p1');
-let _savedPhase = null, _savedLoc = null;
-try{ _savedPhase = localStorage.getItem('naruto.phase'); _savedLoc = localStorage.getItem('naruto.loc'); }catch(_){}
+// A shared link outranks the last local session: whoever sent it chose the view.
+const _sharedView = globalThis.NarutoViewURL?.initial() || {};
+let _savedPhase = _sharedView.phase || null, _savedLoc = _sharedView.loc || null;
+try{
+  if(!_savedPhase) _savedPhase = localStorage.getItem('naruto.phase');
+  if(!_savedLoc) _savedLoc = localStorage.getItem('naruto.loc');
+}catch(_){}
 applyPhase((_savedPhase && ['p1','p2','p3','all'].includes(_savedPhase)) ? _savedPhase : 'p1');
 selectLocation((_savedLoc && LOCATIONS.some(l=>l.id===_savedLoc)) ? _savedLoc : 'konoha', false);
 
-// cinematic intro: GSAP flies the camera from high overview down to the default view
-camera.position.set(16, 315, 112);
-gsap.to(camera.position, {x:16, y:220, z:75, duration:2.4, ease:'power3.out'});
-if(globalThis.__initialMapLocation){
+// cinematic intro: GSAP flies the camera from high overview down to the default
+// view. A reader who asked for reduced motion arrives at the destination
+// instead — a 2.4s descent is exactly the sweep that preference is about.
+if(reducedMotion){
+  camera.position.set(16, 220, 75);
+}else{
+  camera.position.set(16, 315, 112);
+  gsap.to(camera.position, {x:16, y:220, z:75, duration:2.4, ease:'power3.out'});
+}
+// Only a place named by the URL earns the close-up sweep; a restored session
+// opens on the overview the way it was left.
+const _linkedLocation = globalThis.__initialMapLocation
+  || (_sharedView.loc && LOCATIONS.some(l=>l.id===_sharedView.loc) ? _sharedView.loc : '');
+if(_linkedLocation){
   // Let OrbitControls settle after the overview tween before moving both the
   // camera and its target; otherwise the first controls update preserves the
   // overview altitude and cancels the architectural close-up.
-  gsap.delayedCall(4.1, ()=> selectLocation(globalThis.__initialMapLocation, true));
+  gsap.delayedCall(4.1, ()=> selectLocation(_linkedLocation, true));
 }
 
 tick();

@@ -91,12 +91,23 @@ function tickDuo(){
 const scrubHud = document.createElement('div');
 scrubHud.id = 'scrub-hud';
 scrubHud.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:10px;padding:8px 16px;border-radius:22px;background:rgba(20,16,10,.72);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.12);color:#f6eeda;font:600 11px system-ui;box-shadow:0 14px 40px -16px rgba(0,0,0,.6)';
-scrubHud.innerHTML='<span style="opacity:.7;letter-spacing:.08em;text-transform:uppercase;font-size:10px">Parcours</span>'
+scrubHud.innerHTML='<span id="scrub-step" style="opacity:.75;letter-spacing:.06em;font-size:10px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Parcours</span>'
   + '<input id="scrub" type="range" min="0" max="1" step="0.001" value="0" style="width:200px;accent-color:#ee7a1c;cursor:pointer">'
   + '<span id="scrub-pct" style="font-variant-numeric:tabular-nums;opacity:.85;min-width:34px;text-align:right">0%</span>';
 document.body.appendChild(scrubHud);
 const _scrub = scrubHud.querySelector('#scrub');
 const _scrubPct = scrubHud.querySelector('#scrub-pct');
+const _scrubStep = scrubHud.querySelector('#scrub-step');
+let _scrubStepText = '';
+// Names the arc the marker is on, so the scrubber reads as a story timeline.
+function _syncScrubStep(progress){
+  const route = (typeof ROUTES !== 'undefined' && typeof currentPhase !== 'undefined') ? ROUTES[currentPhase] : null;
+  const label = globalThis.NarutoJourneyProgress?.labelForProgress(route, progress) || 'Parcours';
+  if(label === _scrubStepText) return;
+  _scrubStepText = label;
+  _scrubStep.textContent = label;
+  _scrubStep.title = label;
+}
 let _scrubbing = false;
 function applyScrub(v){
   if(!activeRoute) return;
@@ -115,10 +126,12 @@ _scrub.addEventListener('input', e=> applyScrub(parseFloat(e.target.value)));
 function tickScrub(){
   const on = !!(activeRoute && activeRoute.curve && naruto.visible);
   scrubHud.style.display = on ? 'flex' : 'none';
-  if(on && !_scrubbing){            // follow the auto-animation
+  if(!on) return;
+  if(!_scrubbing){                  // follow the auto-animation
     _scrub.value = narutoT;
     _scrubPct.textContent = Math.round(narutoT*100) + '%';
   }
+  _syncScrubStep(_scrubbing ? parseFloat(_scrub.value) : narutoT);
 }
 
 /* ---------- War mode — 4th Great Ninja War: armies converge on the battlefield ---------- */
@@ -965,7 +978,7 @@ function tickOcean(t, dt){
 
 /* ---------- keyboard shortcuts legend (collapsible) ---------- */
 (function(){
-  const items=[['Espace','Lancer le trajet'],['1·2·3·0','Époques / tout'],['F','Suivre Naruto'],['L','Labels'],['R','Recentrer'],['/','Recherche'],['P','Photo'],['V','Sharingan'],['M','Souvenir'],['K','Kanji nations'],['`','Perf HUD']];
+  const items=(globalThis.NarutoShortcuts?.SHORTCUTS||[]).map(s=>[s.display,s.label]);
   const btn=document.createElement('button'); btn.id='kbd-toggle'; btn.textContent='?';
   btn.setAttribute('aria-label','Raccourcis clavier');
   btn.style.cssText='position:fixed;left:18px;bottom:18px;z-index:65;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 15px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)';
@@ -978,25 +991,6 @@ function tickOcean(t, dt){
   window.addEventListener('keydown', e=>{ if((e.key==='?'||e.key==='h'||e.key==='H') && !(e.target instanceof HTMLInputElement)) toggle(); });
 })();
 
-/* ---------- "Scènes" menu — declutter cinematic toggles into one panel ---------- */
-(function(){
-  const ids = ['tour-btn','war-btn','pain-btn','clash-btn','kurama-btn','madara-btn'];
-  const panel = document.createElement('div'); panel.id = 'scenes-panel';
-  panel.style.cssText='position:fixed;left:18px;bottom:60px;z-index:66;display:none;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(20,16,10,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px -16px rgba(0,0,0,.6);min-width:148px';
-  document.body.appendChild(panel);
-  for(const id of ids){
-    const b = document.getElementById(id);
-    if(!b) continue;
-    b.style.position='static'; b.style.left=''; b.style.bottom='';
-    b.style.width='100%'; b.style.textAlign='left'; b.style.backdropFilter='none'; b.style.webkitBackdropFilter='none';
-    panel.appendChild(b);
-  }
-  const btn = document.createElement('button'); btn.id='scenes-toggle';
-  btn.textContent='🎬 Scènes';
-  btn.style.cssText='position:fixed;left:60px;bottom:18px;z-index:66;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);letter-spacing:.02em';
-  document.body.appendChild(btn);
-  btn.addEventListener('click', ()=>{ panel.style.display = panel.style.display==='none' ? 'flex' : 'none'; });
-})();
 
 /* (cherry blossoms, stars removed — no moving particles) */
 
@@ -1049,10 +1043,15 @@ const tsoMat = new THREE.MeshStandardMaterial({
   emissive:0x222222, emissiveIntensity:0.3
 });
 const tsoGeo = new THREE.SphereGeometry(0.12, 12, 8);
+const tsoOrbs = [];
 for(let i = 0; i < TSO_COUNT; i++){
   const orb = new THREE.Mesh(tsoGeo, tsoMat);
   tsoGroup.add(orb);
+  tsoOrbs.push(orb);
 }
+// Each orb is placed individually every frame, so the static batcher must not
+// weld them into one buffer. Declaring them here is how it knows.
+tsoGroup.userData.orbs = tsoOrbs;
 scene.add(tsoGroup);
 tsoGroup.visible = false;
 
@@ -1068,7 +1067,7 @@ function tickTSO(t){
     const angle = (i/TSO_COUNT) * Math.PI * 2 + t * 1.2;
     const r = 1.1;
     const bobY = Math.sin(t*2 + i*1.1) * 0.12;
-    tsoGroup.children[i].position.set(
+    tsoOrbs[i].position.set(
       cx + Math.cos(angle) * r,
       cy + bobY,
       cz + Math.sin(angle) * r

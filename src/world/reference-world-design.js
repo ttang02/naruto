@@ -17,6 +17,9 @@
   });
 
   const root=new THREE.Group(); root.name='Reference board world design';
+  // Every piece here is named for the next reader — 'Kiri tidal dock 3' —
+  // and nothing looks one up, so the static batcher may weld them.
+  root.userData.namesAreDecorative=true;
   const silhouetteLayer=new THREE.Group(); silhouetteLayer.name='Nation silhouette anchors';
   const regionalLayer=new THREE.Group(); regionalLayer.name='Regional architecture grammar';
   const detailLayer=new THREE.Group(); detailLayer.name='Close environmental storytelling';
@@ -71,12 +74,20 @@
 
   function mesh(parent,geometry,mat,position=[0,0,0],rotation=[0,0,0],scale=[1,1,1],name=''){
     const value=new THREE.Mesh(geometry,mat);
-    value.position.set(...position); value.rotation.set(...rotation); value.scale.set(...scale);
+    // Callers pass [] for "leave it alone", but a default parameter only fills
+    // in `undefined`: spreading an empty array called set() with no arguments
+    // and wrote NaN, which left the mesh with no usable bounding sphere.
+    const p=position?.length===3?position:[0,0,0];
+    const r=rotation?.length===3?rotation:[0,0,0];
+    const sc=scale?.length===3?scale:[1,1,1];
+    value.position.set(...p); value.rotation.set(...r); value.scale.set(...sc);
     value.castShadow=true; value.receiveShadow=true; value.name=name; parent.add(value); return value;
   }
 
-  function groupAt(parent,name,position){
-    const value=new THREE.Group(); value.name=name; value.position.set(...position); parent.add(value); return value;
+  function groupAt(parent,name,position=[0,0,0]){
+    const value=new THREE.Group(); value.name=name;
+    const p=position?.length===3?position:[0,0,0];
+    value.position.set(...p); parent.add(value); return value;
   }
 
   function deckBetween(parent,a,b,width,mat,name){

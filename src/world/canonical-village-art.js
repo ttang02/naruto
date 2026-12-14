@@ -110,9 +110,12 @@
     const mesh=new THREE.InstancedMesh(geometry,material,transforms.length);
     const dummy=new THREE.Object3D();
     transforms.forEach((item,index)=>{
-      dummy.position.set(...item.p);
-      dummy.rotation.set(...(item.r||[0,0,0]));
-      dummy.scale.set(...(item.s||[1,1,1]));
+      // Same guard as the rotation and scale below: spreading a short array
+      // leaves NaN behind rather than failing loudly.
+      const p=item.p?.length===3?item.p:[0,0,0];
+      dummy.position.set(...p);
+      dummy.rotation.set(...(item.r?.length===3?item.r:[0,0,0]));
+      dummy.scale.set(...(item.s?.length===3?item.s:[1,1,1]));
       dummy.updateMatrix(); mesh.setMatrixAt(index,dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate=true; mesh.castShadow=true; mesh.receiveShadow=true; mesh.name=name;
@@ -193,9 +196,10 @@
 
   function addLandmarkMesh(parent,geometry,material,position,rotation=[0,0,0],scale=[1,1,1],name=''){
     const mesh=new THREE.Mesh(geometry,material);
+    const safePosition=position?.length===3?position:[0,0,0];
     const safeRotation=rotation?.length===3?rotation:[0,0,0];
     const safeScale=scale?.length===3?scale:[1,1,1];
-    mesh.position.set(...position); mesh.rotation.set(...safeRotation); mesh.scale.set(...safeScale);
+    mesh.position.set(...safePosition); mesh.rotation.set(...safeRotation); mesh.scale.set(...safeScale);
     mesh.castShadow=true; mesh.receiveShadow=true; mesh.name=name; parent.add(mesh); return mesh;
   }
 

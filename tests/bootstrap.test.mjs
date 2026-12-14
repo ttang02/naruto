@@ -8,7 +8,7 @@ test('the HTML entry point starts the modular bootstrap instead of main.js', asy
   const html = await readFile(new URL('index.html', root), 'utf8');
   const app = await readFile(new URL('src/app.js', root), 'utf8');
 
-  assert.match(html, /src="src\/app\.js"/);
+  assert.match(html, /src="src\/app\.js(\?v=[\w.-]+)?"/);
   assert.doesNotMatch(html, /src="main\.js"/);
   assert.match(app, /core\/scene-bootstrap\.js/);
   assert.match(app, /core\/render-loop\.js/);

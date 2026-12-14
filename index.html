@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>Odyssée Uzumaki · Carte du Monde Ninja</title>
 <meta name="description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi, les villages cachés et retracez le périple de Naruto Uzumaki, de Konoha à la Vallée de la Fin." />
-<meta name="theme-color" content="#ece5d2" />
+<meta name="theme-color" content="#03141f" />
 <meta property="og:title" content="Odyssée Uzumaki · Carte du Monde Ninja" />
 <meta property="og:description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi, les villages cachés et retracez le périple de Naruto Uzumaki." />
 <meta property="og:type" content="website" />
@@ -15,16 +15,15 @@
 <meta name="twitter:title" content="Odyssée Uzumaki · Carte du Monde Ninja" />
 <meta name="twitter:description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi et retracez le périple de Naruto Uzumaki." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%20fill='none'%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20stroke='%23c15a2c'%20stroke-width='1.5'/%3E%3Cpath%20d='M16%207c4%203%206%206%206%209s-2%206-6%209c-4-3-6-6-6-9s2-6%206-9z'%20stroke='%23c15a2c'%20stroke-width='1.5'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='2.4'%20fill='%23c15a2c'/%3E%3C/svg%3E" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="vendor/fonts/fonts.css?v=atlas-2026.09.01.18" />
+<link rel="stylesheet" href="styles.css?v=atlas-2026.09.01.18" />
+<!-- Local copies: the atlas runs with no network. Refresh with `npm run vendor`. -->
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-    "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/+esm"
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/",
+    "gsap": "./vendor/gsap/gsap.esm.js"
   }
 }
 </script>
@@ -32,14 +31,14 @@
 <body class="map-only">
 
 <div id="boot-error" role="alert" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;background:#ece5d2;color:#26221a;font-family:system-ui,sans-serif;text-align:center;padding:24px;">
-  <p style="max-width:32ch;font-size:1rem;line-height:1.5;margin:0;">Échec du chargement de three.js — vérifiez votre connexion.</p>
+  <p style="max-width:32ch;font-size:1rem;line-height:1.5;margin:0;">Échec du chargement du moteur 3D. Rechargez la page ; si le problème persiste, les fichiers de vendor/ sont peut-être absents.</p>
 </div>
 
 <script>
 (function () {
-  function isCdnFailure(msg, src) {
+  function isEngineFailure(msg, src) {
     var hay = ((src || '') + ' ' + (msg || '')).toLowerCase();
-    return hay.indexOf('unpkg.com') !== -1 ||
+    return hay.indexOf('/vendor/') !== -1 ||
            hay.indexOf('failed to fetch dynamically imported module') !== -1 ||
            (hay.indexOf('three') !== -1 && (hay.indexOf('import') !== -1 || hay.indexOf('module') !== -1 || hay.indexOf('load') !== -1));
   }
@@ -50,12 +49,12 @@
   window.addEventListener('error', function (e) {
     var src = (e && e.filename) || (e && e.target && (e.target.src || e.target.href)) || '';
     var msg = (e && e.message) || '';
-    if (isCdnFailure(msg, src)) reveal();
+    if (isEngineFailure(msg, src)) reveal();
   }, true);
   window.addEventListener('unhandledrejection', function (e) {
     var reason = e && e.reason;
     var msg = reason && (reason.message || reason.toString ? reason.toString() : '') || '';
-    if (isCdnFailure(msg, msg)) reveal();
+    if (isEngineFailure(msg, msg)) reveal();
   });
 })();
 </script>
@@ -193,7 +192,7 @@
     <span class="legend__line"></span><span>Trajet Naruto</span>
   </div>
   <div class="hint">
-    <kbd>glisser</kbd> orbiter · <kbd>molette</kbd> zoom · <kbd>clic</kbd> dossier
+    <kbd>glisser</kbd> orbiter · <kbd>molette</kbd> zoom · <kbd>clic</kbd> dossier · <kbd>ctrl</kbd><kbd>K</kbd> rechercher
   </div>
 </footer>
 
@@ -251,6 +250,7 @@
     <button type="button" role="tab" aria-selected="false" data-center-tab="scenes">Scènes</button>
     <button type="button" role="tab" aria-selected="false" data-center-tab="create">Créer</button>
     <button type="button" role="tab" aria-selected="false" data-center-tab="world">Monde</button>
+    <button type="button" role="tab" aria-selected="false" data-center-tab="journal">Carnet</button>
   </nav>
   <div class="shinobi-center__body">
     <section class="shinobi-center__panel" role="tabpanel" data-center-panel="explorer"></section>
@@ -258,6 +258,7 @@
     <section class="shinobi-center__panel" role="tabpanel" data-center-panel="scenes" hidden></section>
     <section class="shinobi-center__panel" role="tabpanel" data-center-panel="create" hidden></section>
     <section class="shinobi-center__panel" role="tabpanel" data-center-panel="world" hidden></section>
+    <section class="shinobi-center__panel" role="tabpanel" data-center-panel="journal" hidden></section>
   </div>
   <p class="shinobi-center__status" id="shinobi-center-status" role="status" aria-live="polite"></p>
 </aside>
@@ -267,22 +268,12 @@
 <!-- command palette (search) -->
 <div id="cmdk" role="dialog" aria-modal="true" aria-label="Recherche de lieu">
   <div class="cmdk__box">
-    <input id="cmdk-input" type="text" autocomplete="off" spellcheck="false" placeholder="Rechercher un lieu, une nation…" aria-label="Recherche de lieu" />
-    <ul id="cmdk-list"></ul>
+    <input id="cmdk-input" type="text" autocomplete="off" spellcheck="false" placeholder="Rechercher un lieu, une vue, une commande…" aria-label="Recherche de lieu, de vue ou de commande" />
+    <ul id="cmdk-list" role="listbox" aria-label="Résultats"></ul>
     <div class="cmdk__hint"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>↵</kbd> ouvrir · <kbd>esc</kbd> fermer</div>
   </div>
 </div>
 
-<!-- timeline scrubber -->
-<div id="timeline" role="group" aria-label="Frise chronologique">
-  <input id="timeline-range" type="range" min="0" max="2" step="1" value="0" aria-label="Époque" />
-  <div class="timeline__marks">
-    <span>Partie I</span>
-    <span>Shippūden</span>
-    <span>Boruto</span>
-  </div>
-</div>
-
-<script type="module" src="src/app.js"></script>
+<script type="module" src="src/app.js?v=atlas-2026.09.01.18"></script>
 </body>
 </html>

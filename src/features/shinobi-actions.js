@@ -47,6 +47,40 @@
       isActive: () => encModal.style.display === 'flex',
     },
     {
+      id: 'shortcuts', group: 'explorer', label: 'Raccourcis clavier', icon: 'book',
+      description: 'Afficher la liste des touches.',
+      run: () => {
+        const panel = document.getElementById('kbd-panel');
+        if (!panel) return false;
+        const opening = panel.style.display === 'none' || !panel.style.display;
+        panel.style.display = opening ? 'flex' : 'none';
+        if (opening) closeCenter();
+        return opening;
+      },
+      isActive: () => document.getElementById('kbd-panel')?.style.display === 'flex',
+    },
+    {
+      id: 'share-view', group: 'explorer', label: 'Copier le lien de la vue', icon: 'map',
+      description: 'Une adresse qui rouvre la phase, le lieu et la vue ouverts.',
+      run: async () => {
+        const link = global.NarutoViewURL.shareableLink();
+        try {
+          await global.navigator.clipboard.writeText(link);
+          if (typeof global.setShinobiCenterStatus === 'function') {
+            global.setShinobiCenterStatus('Lien copié dans le presse-papiers.');
+          }
+        } catch (_) {
+          // Clipboard access can be refused; showing the link still lets the
+          // reader copy it by hand.
+          if (typeof global.setShinobiCenterStatus === 'function') {
+            global.setShinobiCenterStatus(link);
+          }
+        }
+        return link;
+      },
+      isSupported: () => Boolean(global.NarutoViewURL),
+    },
+    {
       id: 'bijuu-quest', group: 'explorer', label: 'Quête des neuf Bijū', icon: 'target',
       description: 'Retrouver les neuf créatures cachées sur la carte.',
       run: () => togglePanel(questPanel, renderQuestPanel),

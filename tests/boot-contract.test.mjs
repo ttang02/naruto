@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -20,16 +21,32 @@ const sources = new Map(await Promise.all(paths.map(async (path) => [path, await
 const allSource = [...sources.values()].join('\n');
 const html = await read('index.html');
 
-// The chunks are plain scripts loaded by URL. A typo or a moved file fails at
-// runtime only, and the boot catch swallows it into a generic error screen.
-test('every chunk the bootstrap loads exists on disk', async () => {
+// A typo or a moved file fails at runtime only, and the boot catch swallows it
+// into a generic error screen.
+test('every module the bootstrap loads exists on disk', async () => {
   const app = await read('src/app.js');
-  const chunks = [...app.matchAll(/'\.\/([\w/-]+\.js)'/g)].map((match) => match[1]);
+  const world = await read('src/core/build-world.js');
+  const from = (source, base) => [...source.matchAll(/(?:^import\s[^'"]*|import\()\s*'(\.{1,2}\/[\w/-]+\.js)'/gm)]
+    .map((match) => new URL(match[1], new URL(base, root)).pathname.slice(root.pathname.length));
+  const loaded = [...from(app, 'src/app.js'), ...from(world, 'src/core/build-world.js')];
 
-  assert.ok(chunks.length > 15, 'the chunk list should not have shrunk to nothing');
-  for (const chunk of chunks) {
-    assert.ok(sources.has(`src/${chunk}`), `src/app.js loads src/${chunk}, which is missing`);
+  assert.ok(loaded.length > 30, 'the bootstrap should not have shrunk to nothing');
+  for (const path of loaded) assert.ok(sources.has(path), `the bootstrap loads ${path}, which is missing`);
+});
+
+// A part that moves down a folder keeps its `../` and quietly points one level
+// too high; the module fails to load, and the boot catch hides which.
+test('every relative import in src resolves to a file', () => {
+  const missing = [];
+  for (const [path, source] of sources) {
+    if (!path.startsWith('src/')) continue;
+    for (const match of source.matchAll(/(?:^|\s)(?:import|export)\s[^'"]*?from\s*'(\.{1,2}\/[^']+)'|^import\s*'(\.{1,2}\/[^']+)'/gm)) {
+      const spec = match[1] ?? match[2];
+      const target = new URL(spec, new URL(path, root)).pathname.slice(root.pathname.length);
+      if (!sources.has(target)) missing.push(`${path} imports ${spec}`);
+    }
   }
+  assert.deepEqual(missing, []);
 });
 
 // Every element the modules reach for must be in the markup or built by a
@@ -81,27 +98,26 @@ test('the build version matches across the entry points', async () => {
   assert.match(html, new RegExp(`src/app\\.js\\?v=${version}"`), 'index.html must version src/app.js to match');
 });
 
-// Classic scripts share one lexical scope, so a name used before its chunk runs
-// is a boot-order error rather than a resolvable import.
-test('the bootstrap keeps the order the world is built in', async () => {
+// The builders run in the order build-world.js calls them, and a builder only
+// receives what exists by then. The graph tool reads that order and checks it.
+test('the world is built in an order where every builder has what it reads', async () => {
   const app = await read('src/app.js');
-  const chunkList = app.slice(app.indexOf('const chunks = ['), app.indexOf('];', app.indexOf('const chunks = [')));
-  const order = [...chunkList.matchAll(/'\.\/([\w/-]+\.js)'/g)].map((match) => match[1]);
-  const position = (name) => order.findIndex((chunk) => chunk.endsWith(name));
+  const world = await read('src/core/build-world.js');
+  const order = [...world.matchAll(/(build[A-Z]\w+)\(\{?/g)].map((match) => match[1]).filter((name) => name !== 'buildWorld');
+  const position = (name) => order.indexOf(name);
 
-  // The world data is a module: imported, so it evaluates before any chunk.
+  // The world data is a module: imported, so it evaluates before any builder.
   assert.ok(app.includes("import './data/world.js'"), 'the world data must be imported');
-  // Exact path: 'world.js' also ends 'secondary-world.js'.
-  assert.ok(!order.includes('data/world.js'), 'the world data must have left the chunk list');
-  assert.ok(position('scene-bootstrap.js') < position('terrain.js'), 'the scene before the terrain');
-  assert.ok(position('terrain.js') < position('actors-and-markers.js'), 'the terrain before the markers');
-  assert.ok(position('actors-and-markers.js') < position('routes-and-ui.js'), 'the markers before the routes');
-  assert.ok(position('shinobi-actions.js') < position('shinobi-center.js'), 'the actions before the Center');
+  assert.equal(order.length, 14);
+  assert.ok(position('buildSceneBootstrap') < position('buildTerrain'), 'the scene before the terrain');
+  assert.ok(position('buildTerrain') < position('buildActorsAndMarkers'), 'the terrain before the markers');
+  assert.ok(position('buildActorsAndMarkers') < position('buildRoutesAndUi'), 'the markers before the routes');
+  assert.ok(position('buildShinobiActions') < position('buildShinobiCenter'), 'the actions before the Center');
   // The loop runs last, on a world that is built and welded.
-  assert.equal(position('render-loop.js'), order.length - 1);
-  // Welding is orchestrated between the last builder and the loop, from app.js.
-  assert.match(app, /runStaticBatch\(globalThis\.narutoScene\)/);
-  assert.ok(app.indexOf('runStaticBatch') < app.indexOf('await loadClassicScript(chunk)'));
+  assert.equal(position('buildRenderLoop'), order.length - 1);
+  assert.match(world, /runStaticBatch\(stage\.scene, \{ THREE, BufferGeometryUtils \}\)/);
+  assert.ok(world.indexOf('runStaticBatch(') < world.indexOf('await buildRenderLoop('));
+  assert.ok(world.indexOf('buildShinobiCenter({') < world.indexOf('runStaticBatch('));
 });
 
 // A comment pointing at a file that no longer exists sends the next reader
@@ -186,7 +202,7 @@ test('Japanese has a system fallback, since it is not vendored', async () => {
 // the CSS transition disagree, the swap lands mid-fade and the panel never
 // reaches full opacity.
 test('the dossier crossfade timer matches its stylesheet', async () => {
-  const ui = await read('src/features/routes-and-ui.js');
+  const ui = await readUi();
   const css = await read('styles.css');
 
   const ms = Number(ui.match(/const DOSSIER_SWAP_MS = (\d+);/)[1]);
@@ -197,4 +213,36 @@ test('the dossier crossfade timer matches its stylesheet', async () => {
   assert.match(ui, /setTimeout\([\s\S]{0,160}DOSSIER_SWAP_MS\)/);
   // A route selects a place at every checkpoint, faster than one crossfade.
   assert.match(ui, /_tooSoon/);
+});
+
+// The builders used to find each other on globalThis; once the cycle between
+// them was cut, the names that were left became arguments and announcements.
+// A name set on globalThis again is a hidden dependency the graph cannot see.
+test('the builders no longer talk through globalThis', () => {
+  const late = ['narutoCinematics', 'shinobiActionRegistry', 'shinobiActions', 'openShinobiCenter', 'closeShinobiCenter', 'renderShinobiCenter', 'setShinobiCenterStatus',
+    'AtlasVillageLOD', 'AtlasBijuuLOD', 'CanonicalVillageArt', 'SecondaryWorld', 'ReferenceWorldDesign', 'StoryCartography', 'narutoDiscoveries',
+    '_lastBijuu', '__initialMapLocation', '_ambience'];
+  const offenders = [];
+  for (const [path, source] of sources) {
+    for (const name of late) {
+      // String.raw: in a plain template `\b` is a backspace and the test checks nothing.
+      if (new RegExp(String.raw`(?:globalThis|window|global)\.${name}\b`).test(source)) offenders.push(`${path} uses ${name}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test('the Center and the missions are reached by announcement', () => {
+  const center = sources.get('src/features/shinobi-center.js');
+  const missions = sources.get('src/features/missions.js');
+  const actions = sources.get('src/features/shinobi-actions.js');
+  for (const name of ['open', 'close', 'status', 'refresh']) {
+    assert.ok(center.includes(`naruto:center-${name}`), `the Center must answer naruto:center-${name}`);
+  }
+  assert.ok(missions.includes('naruto:center-status') && missions.includes('naruto:center-refresh'));
+  assert.ok(actions.includes('naruto:center-close') && actions.includes('naruto:center-status'));
+  // The actions are handed to the Center and to the palette by build-world.
+  const world = sources.get('src/core/build-world.js');
+  assert.match(world, /ui\.connectActions\(shinobiActions\.actionRegistry\)/);
+  assert.match(world, /buildShinobiCenter\(\{ stage, ui, shinobiActions \}\)/);
 });

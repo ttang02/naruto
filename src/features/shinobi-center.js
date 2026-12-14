@@ -1,6 +1,18 @@
-(function initShinobiCenter(global) {
-  'use strict';
+import { NarutoJournalPolicy } from './journal-policy.js';
+import { narutoMissions } from './missions.js';
+import { LOCATIONS } from '../data/world.js';
 
+export function buildShinobiCenter({ stage, ui, shinobiActions }) {
+  const {
+    controls,
+  } = stage;
+  const {
+    actionRegistry,
+  } = shinobiActions;
+  const {
+    listDiscoveries, selectLocation,
+  } = ui;
+  const global = window;
   const center = document.getElementById('shinobi-center');
   const trigger = document.getElementById('shinobi-center-trigger');
   const closeButton = document.getElementById('shinobi-center-close');
@@ -29,7 +41,7 @@
   if (!center || !trigger || !closeButton || !scrim) return;
 
   function getRegistry() {
-    return global.shinobiActionRegistry || null;
+    return actionRegistry || null;
   }
 
   function setStatus(message) {
@@ -113,15 +125,13 @@
      where the collection itself is finally readable. Selecting a place from
      here flies to it, so the view doubles as an index of the world. */
   function renderJournal(panel) {
-    const policy = global.NarutoJournalPolicy;
-    // LOCATIONS is a top-level const in a classic script: it lives in the
-    // shared lexical scope, not on `window`.
-    const locations = typeof LOCATIONS !== 'undefined' ? LOCATIONS : null;
+    const policy = NarutoJournalPolicy;
+    const locations = LOCATIONS;
     if (!policy || !Array.isArray(locations)) {
       renderActionGroup(panel, 'journal');
       return;
     }
-    const summary = policy.summarise(locations, global.narutoDiscoveries?.() || []);
+    const summary = policy.summarise(locations, listDiscoveries());
     panel.replaceChildren();
 
     const header = document.createElement('div');
@@ -166,8 +176,8 @@
   function renderShinobiCenter() {
     const panel = panels.find((item) => item.dataset.centerPanel === activeView);
     if (!panel) return;
-    if (activeView === 'missions' && global.narutoMissions?.renderInto) {
-      global.narutoMissions.renderInto(panel);
+    if (activeView === 'missions' && narutoMissions.renderInto) {
+      narutoMissions.renderInto(panel);
       return;
     }
     if (activeView === 'journal') {
@@ -269,8 +279,9 @@
     selectView(activeView);
   }
 
-  global.openShinobiCenter = openShinobiCenter;
-  global.closeShinobiCenter = closeShinobiCenter;
-  global.renderShinobiCenter = renderShinobiCenter;
-  global.setShinobiCenterStatus = setStatus;
-})(window);
+  // What the builders before this one, and the missions, ask of the Center.
+  global.addEventListener('naruto:center-open', (event) => openShinobiCenter(event.detail?.view));
+  global.addEventListener('naruto:center-close', closeShinobiCenter);
+  global.addEventListener('naruto:center-status', (event) => setStatus(event.detail?.message));
+  global.addEventListener('naruto:center-refresh', renderShinobiCenter);
+}

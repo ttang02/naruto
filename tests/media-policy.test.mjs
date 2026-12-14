@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/media-policy.js');
-const policy = globalThis.NarutoMediaPolicy;
+const loaded = await import('../src/features/media-policy.js');
+const policy = loaded.NarutoMediaPolicy;
 
 test('selects the first supported WebM recording format', () => {
   const recorder = { isTypeSupported: (mime) => mime.includes('vp8') };

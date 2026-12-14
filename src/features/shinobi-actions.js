@@ -1,12 +1,40 @@
-(function registerShinobiActions(global) {
-  'use strict';
+import { NarutoViewURL } from './view-url.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { NarutoActionRegistry } from './action-registry.js';
+import { dayNight } from '../core/day-night.js';
+import { journeyState } from '../core/journey-state.js';
+import { renderState } from '../core/render-state.js';
+import { uiState } from '../core/ui-state.js';
 
+export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) {
+  const {
+    renderer,
+  } = stage;
+  const {
+    applyTransformation,
+  } = actors;
+  const {
+    _daynightLabel, _recFormatTime, btnLabels, capturePhoto, daynightBtn,
+    questPanel, renderQuestPanel, setQualityMode, setSound, startRecording,
+    startTour, stopRecording, stopTour, togglePhoto,
+  } = ui;
+  const {
+    encModal, exportSelectedBijuu, renderEnc, toggleGeo, warsPanel,
+  } = effects;
+  const { cinematicController } = cinematics;
+  const global = window;
   function announceChange() {
     global.dispatchEvent(new CustomEvent('naruto:actions-changed'));
   }
 
+  // The Center is built after the actions it lists, so these two reach it by
+  // announcement.
   function closeCenter() {
-    if (typeof global.closeShinobiCenter === 'function') global.closeShinobiCenter();
+    global.dispatchEvent(new CustomEvent('naruto:center-close'));
+  }
+
+  function centerStatus(message) {
+    global.dispatchEvent(new CustomEvent('naruto:center-status', { detail: { message } }));
   }
 
   function togglePanel(panel, beforeOpen) {
@@ -27,13 +55,13 @@
     {
       id: 'guided-tour', group: 'explorer', label: 'Tour guidé', icon: 'route',
       description: 'Visiter automatiquement les grands villages.',
-      run: () => { const starting = !_tourTimer; starting ? startTour() : stopTour(); closeCenter(); return starting; },
-      isActive: () => Boolean(_tourTimer), stateLabel: () => _tourTimer ? 'EN COURS' : '',
+      run: () => { const starting = !ui._tourTimer; starting ? startTour() : stopTour(); closeCenter(); return starting; },
+      isActive: () => Boolean(ui._tourTimer), stateLabel: () => ui._tourTimer ? 'EN COURS' : '',
     },
     {
       id: 'geopolitics', group: 'explorer', label: 'Géopolitique', icon: 'map',
       description: 'Afficher les alliances et rivalités de la période.',
-      run: () => toggleGeo(), isActive: () => geoOn,
+      run: () => toggleGeo(), isActive: () => effects.geoOn,
     },
     {
       id: 'war-archives', group: 'explorer', label: 'Archives des guerres', icon: 'book',
@@ -63,55 +91,51 @@
       id: 'share-view', group: 'explorer', label: 'Copier le lien de la vue', icon: 'map',
       description: 'Une adresse qui rouvre la phase, le lieu et la vue ouverts.',
       run: async () => {
-        const link = global.NarutoViewURL.shareableLink();
+        const link = NarutoViewURL.shareableLink();
         try {
           await global.navigator.clipboard.writeText(link);
-          if (typeof global.setShinobiCenterStatus === 'function') {
-            global.setShinobiCenterStatus('Lien copié dans le presse-papiers.');
-          }
+          centerStatus('Lien copié dans le presse-papiers.');
         } catch (_) {
           // Clipboard access can be refused; showing the link still lets the
           // reader copy it by hand.
-          if (typeof global.setShinobiCenterStatus === 'function') {
-            global.setShinobiCenterStatus(link);
-          }
+          centerStatus(link);
         }
         return link;
       },
-      isSupported: () => Boolean(global.NarutoViewURL),
+      isSupported: () => Boolean(NarutoViewURL),
     },
     {
       id: 'bijuu-quest', group: 'explorer', label: 'Quête des neuf Bijū', icon: 'target',
       description: 'Retrouver les neuf créatures cachées sur la carte.',
       run: () => togglePanel(questPanel, renderQuestPanel),
       isActive: () => questPanel.style.display === 'flex',
-      stateLabel: () => `${_questFound.length}/9`,
+      stateLabel: () => `${uiState.questFound.length}/9`,
     },
 
     {
       id: 'scene-war', group: 'scenes', label: 'Quatrième Guerre', icon: 'target',
       description: 'Déployer le champ de bataille de l’Alliance.',
-      run: () => { global.narutoCinematics.toggle('war'); closeCenter(); }, isActive: () => global.narutoCinematics.isActive('war'),
+      run: () => { cinematicController.toggle('war'); closeCenter(); }, isActive: () => cinematicController.isActive('war'),
     },
     {
       id: 'scene-pain', group: 'scenes', label: 'Assaut de Pain', icon: 'spark',
       description: 'Rejouer l’onde de choc sur Konoha.',
-      run: () => { global.narutoCinematics.activate('pain'); closeCenter(); },
+      run: () => { cinematicController.activate('pain'); closeCenter(); },
     },
     {
       id: 'scene-clash', group: 'scenes', label: 'Vallée de la Fin', icon: 'spark',
       description: 'Activer l’affrontement Naruto contre Sasuke.',
-      run: () => { global.narutoCinematics.toggle('clash'); closeCenter(); }, isActive: () => global.narutoCinematics.isActive('clash'),
+      run: () => { cinematicController.toggle('clash'); closeCenter(); }, isActive: () => cinematicController.isActive('clash'),
     },
     {
       id: 'scene-kurama', group: 'scenes', label: 'Assaut de Kurama', icon: 'spark',
       description: 'Afficher l’attaque du Kyūbi sur Konoha.',
-      run: () => { global.narutoCinematics.toggle('kurama'); closeCenter(); }, isActive: () => global.narutoCinematics.isActive('kurama'),
+      run: () => { cinematicController.toggle('kurama'); closeCenter(); }, isActive: () => cinematicController.isActive('kurama'),
     },
     {
       id: 'scene-madara', group: 'scenes', label: 'Madara contre l’Alliance', icon: 'spark',
       description: 'Déclencher le Susanoo et la chute du météore.',
-      run: () => { global.narutoCinematics.toggle('madara'); closeCenter(); }, isActive: () => global.narutoCinematics.isActive('madara'),
+      run: () => { cinematicController.toggle('madara'); closeCenter(); }, isActive: () => cinematicController.isActive('madara'),
     },
 
     {
@@ -129,10 +153,10 @@
     {
       id: 'video-recording', group: 'create', label: 'Enregistrement vidéo', icon: 'record',
       description: 'Démarrer ou arrêter une capture WebM de la carte.',
-      run: () => { const recording = _mediaRecorder?.state === 'recording'; recording ? stopRecording() : startRecording(); closeCenter(); },
-      isActive: () => _mediaRecorder?.state === 'recording',
+      run: () => { const recording = ui._mediaRecorder?.state === 'recording'; recording ? stopRecording() : startRecording(); closeCenter(); },
+      isActive: () => ui._mediaRecorder?.state === 'recording',
       isSupported: () => Boolean(global.MediaRecorder && renderer?.domElement?.captureStream),
-      stateLabel: () => _mediaRecorder?.state === 'recording' ? _recFormatTime(_recSeconds) : '',
+      stateLabel: () => ui._mediaRecorder?.state === 'recording' ? _recFormatTime(ui._recSeconds) : '',
     },
     {
       id: 'export-glb', group: 'create', label: 'Exporter le Bijū en GLB', icon: 'download',
@@ -144,12 +168,12 @@
     {
       id: 'labels', group: 'world', label: 'Noms des lieux', icon: 'eye',
       description: 'Afficher ou masquer les repères de la carte.',
-      run: () => btnLabels.click(), isActive: () => labelsOn,
+      run: () => btnLabels.click(), isActive: () => uiState.labelsOn,
     },
     {
       id: 'sound', group: 'world', label: 'Ambiance régionale', icon: 'sound',
       description: 'Activer un paysage sonore synthétique léger.',
-      run: () => setSound(!soundOn), isActive: () => soundOn,
+      run: () => setSound(!uiState.soundOn), isActive: () => uiState.soundOn,
       isSupported: () => Boolean(global.AudioContext || global.webkitAudioContext),
     },
     {
@@ -194,9 +218,10 @@
     },
   ];
 
-  global.shinobiActions = Object.freeze(actions.slice());
-  global.shinobiActionRegistry = NarutoActionRegistry.create(actions, {
+  const actionRegistry = NarutoActionRegistry.create(actions, {
     emit: (name, detail) => global.dispatchEvent(new CustomEvent(name, { detail })),
   });
   announceChange();
-})(window);
+
+  return { actionRegistry };
+}

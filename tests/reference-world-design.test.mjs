@@ -6,10 +6,10 @@ const root=new URL('../',import.meta.url);
 const read=path=>readFile(new URL(path,root),'utf8');
 
 test('reference art pass loads after canonical villages and before interaction',async()=>{
-  const app=await read('src/app.js');
-  const canonical=app.indexOf("'./world/canonical-village-art.js'");
-  const reference=app.indexOf("'./world/reference-world-design.js'");
-  const routes=app.indexOf("'./features/routes-and-ui.js'");
+  const app=await read('src/core/build-world.js');
+  const canonical=app.indexOf('buildCanonicalVillageArt({');
+  const reference=app.indexOf('buildReferenceWorldDesign({');
+  const routes=app.indexOf('buildRoutesAndUi({');
   assert.ok(canonical>=0&&reference>canonical&&routes>reference);
 });
 
@@ -33,7 +33,7 @@ test('reference details use camera LOD and update from the main render loop',asy
   assert.match(source,/regionalLayer\.visible=regional/);
   assert.match(source,/detailLayer\.visible=close/);
   assert.match(source,/document\.body\.dataset\.referenceLod=lod/);
-  assert.match(loop,/globalThis\.ReferenceWorldDesign\?\.tick\(t,camera,controls\.target\)/);
+  assert.match(loop,/reference\.tick\(t,camera,controls\.target\)/);
 });
 
 test('five nation climates stay distinct with a five draw-call GPU field',async()=>{

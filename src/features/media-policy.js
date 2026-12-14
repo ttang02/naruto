@@ -32,6 +32,3 @@ function deferRevoke(url, api = globalThis.URL, delay = 2000, schedule = globalT
 }
 
 export const NarutoMediaPolicy = Object.freeze({ pickRecordingMime, slug, fileName, deferRevoke });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoMediaPolicy = NarutoMediaPolicy;

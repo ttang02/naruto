@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/view-url.js');
-const { parseViewState, formatViewState, PHASES, CENTER_VIEWS } = globalThis.NarutoViewURL;
+const loaded = await import('../src/features/view-url.js');
+const { parseViewState, formatViewState, PHASES, CENTER_VIEWS } = loaded.NarutoViewURL;
 
 test('a link carries the phase, the place and the open Center view', () => {
   assert.deepEqual(

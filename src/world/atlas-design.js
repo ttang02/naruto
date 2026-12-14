@@ -1,7 +1,19 @@
 /* Unified atlas art direction: villages, tailed beasts and Team 7.
    The original builders stay available as a compatibility layer; this file
    replaces their presentation without changing mission or animation APIs. */
-(function applyAtlasArtDirection(){
+import * as THREE from 'three';
+import gsap from 'gsap';
+
+export function buildAtlasDesign({ stage, terrain, actors }) {
+  const {
+    _bijuu, camera, controls, renderer, scene,
+  } = stage;
+  const {
+    iwaVillage, kiriVillage, konohaVillage, kumoVillage, sunaVillage,
+  } = terrain;
+  const {
+    kakashiChar, naruto, sakuraChar, sasuke,
+  } = actors;
   const groundY = 1.24;
   const ink = new THREE.MeshStandardMaterial({color:0x171a18, roughness:1, flatShading:true});
   const trim = new THREE.MeshStandardMaterial({color:0x302920, roughness:0.96, flatShading:true});
@@ -58,9 +70,6 @@
     }
   }
   tickVillageLod();
-  globalThis.AtlasVillageLOD=Object.freeze({
-    canonicalVillages,tick:tickVillageLod,
-  });
 
   function addInkOutline(mesh, thickness=1.055){
     if(!mesh?.geometry || mesh.isInstancedMesh) return;
@@ -238,7 +247,6 @@
     if(lodChanged) renderer.shadowMap.needsUpdate=true;
   }
   tickBijuuLod(0);
-  globalThis.AtlasBijuuLOD=Object.freeze({proxies:bijuuOverviewProxies,tick:tickBijuuLod});
 
   function refineHero(hero, kind){
     hero.name=`Atlas ${kind[0].toUpperCase()}${kind.slice(1)}`;
@@ -284,4 +292,7 @@
   refineHero(sasuke,'sasuke');
   refineHero(sakuraChar,'sakura');
   refineHero(kakashiChar,'kakashi');
-})();
+
+  // What the render loop reads from it.
+  return { tickBijuuLod, tickVillageLod };
+}

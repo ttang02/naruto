@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/core/quality-policy.js');
+const loaded = await import('../src/core/quality-policy.js');
 
-const policy = globalThis.NarutoQualityPolicy;
+const policy = loaded.NarutoQualityPolicy;
 
 test('normalizes persisted quality values', () => {
   assert.equal(policy.normalizeMode('hd'), 'hd');

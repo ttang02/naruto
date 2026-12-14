@@ -53,8 +53,8 @@ test('the shipped manifest is valid', () => {
 
 test('hero assets load after the world, from local files only', () => {
   const app = read('src/app.js');
-  const loop = app.indexOf('await loadClassicScript(chunk);');
-  const call = app.indexOf('loadHeroAssets(globalThis.narutoScene');
+  const loop = app.indexOf('await buildWorld(');
+  const call = app.indexOf('loadHeroAssets(stage.scene');
   assert.ok(loop > 0 && call > loop, 'heroes must load after the last chunk');
   assert.doesNotMatch(app.slice(call, app.indexOf('\n', call)), /await/, 'the world must not wait for heroes');
   const loader = read('src/world/hero-assets.js');

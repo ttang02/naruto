@@ -1,5 +1,33 @@
 ﻿/* ---------- jumping koi in the sea — ambient life with splash rings ---------- */
-const KOI_SITES = [{x:12,z:-3},{x:1,z:-21},{x:8,z:-30},{x:-2,z:28},{x:24,z:4},{x:-50,z:-2}];
+import { NarutoJourneyProgress } from './journey-progress.js';
+import { NarutoShortcuts } from './shortcuts.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import * as THREE from 'three';
+import gsap from 'gsap';
+import { LOCATIONS, ROUTES } from '../data/world.js';
+import { NarutoMediaPolicy } from './media-policy.js';
+import { dayNight } from '../core/day-night.js';
+import { journeyState } from '../core/journey-state.js';
+
+export function buildWorldEffects({ stage, terrain, actors, ui }) {
+const {
+  _bijuu, _softTex, passiveMotionEnabled, scene, skyDome, water,
+} = stage;
+const {
+  konohaVillage, mist, mist2, mistMat,
+} = terrain;
+const {
+  emitBurst, naruto, sasuke, SASUKE_LAG, triggerShake,
+} = actors;
+const {
+  flyTo, routeFillEl, routePctEl, starMat,
+} = ui;
+
+// The cinematics are built after the effects and need them, so a key or a
+// button announces the request and cinematics.js answers it.
+const requestCinematic = (mode, name) => window.dispatchEvent(new CustomEvent('naruto:cinematic-requested', { detail: { mode, name } }));
+
+const KOI_SITES =[{x:12,z:-3},{x:1,z:-21},{x:8,z:-30},{x:-2,z:28},{x:24,z:4},{x:-50,z:-2}];
 const NKOI = KOI_SITES.length;
 const koiMat = new THREE.MeshStandardMaterial({color:0xf06a1e, roughness:0.45, metalness:0.05, emissive:0x5a1e08, emissiveIntensity:0.25});
 const koiInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5,8,6), koiMat, NKOI);
@@ -92,7 +120,7 @@ const scrubHud = document.createElement('div');
 scrubHud.id = 'scrub-hud';
 scrubHud.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:62;display:none;align-items:center;gap:10px;padding:8px 16px;border-radius:22px;background:rgba(20,16,10,.72);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.12);color:#f6eeda;font:600 11px system-ui;box-shadow:0 14px 40px -16px rgba(0,0,0,.6)';
 scrubHud.innerHTML='<span id="scrub-step" style="opacity:.75;letter-spacing:.06em;font-size:10px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Parcours</span>'
-  + '<input id="scrub" type="range" min="0" max="1" step="0.001" value="0" style="width:200px;accent-color:#ee7a1c;cursor:pointer">'
+  + '<input id="scrub" type="range" aria-label="Progression du parcours" min="0" max="1" step="0.001" value="0" style="width:200px;accent-color:#ee7a1c;cursor:pointer">'
   + '<span id="scrub-pct" style="font-variant-numeric:tabular-nums;opacity:.85;min-width:34px;text-align:right">0%</span>';
 document.body.appendChild(scrubHud);
 const _scrub = scrubHud.querySelector('#scrub');
@@ -101,20 +129,21 @@ const _scrubStep = scrubHud.querySelector('#scrub-step');
 let _scrubStepText = '';
 // Names the arc the marker is on, so the scrubber reads as a story timeline.
 function _syncScrubStep(progress){
-  const route = (typeof ROUTES !== 'undefined' && typeof currentPhase !== 'undefined') ? ROUTES[currentPhase] : null;
-  const label = globalThis.NarutoJourneyProgress?.labelForProgress(route, progress) || 'Parcours';
+  const route = (typeof ROUTES !== 'undefined') ? ROUTES[journeyState.phase] : null;
+  const label = NarutoJourneyProgress.labelForProgress(route, progress) || 'Parcours';
   if(label === _scrubStepText) return;
   _scrubStepText = label;
   _scrubStep.textContent = label;
   _scrubStep.title = label;
+  _scrub.setAttribute('aria-valuetext', label);
 }
 let _scrubbing = false;
 function applyScrub(v){
-  if(!activeRoute) return;
+  if(!journeyState.activeRoute) return;
   journeyState.animating = false;
   journeyState.t = v; journeyState.previousT = v;          // no checkpoint bursts while scrubbing
-  activeRoute.line.geometry.setDrawRange(0, Math.floor(v * activeRoute.total));
-  if(sasukeRoute) sasukeRoute.line.geometry.setDrawRange(0, Math.floor(v * sasukeRoute.total));
+  journeyState.activeRoute.line.geometry.setDrawRange(0, Math.floor(v * journeyState.activeRoute.total));
+  if(journeyState.sasukeRoute) journeyState.sasukeRoute.line.geometry.setDrawRange(0, Math.floor(v * journeyState.sasukeRoute.total));
   const pct = Math.round(v*100);
   if(routeFillEl) routeFillEl.style.transform = `scaleX(${pct / 100})`;
   if(routePctEl) routePctEl.textContent = pct + '%';
@@ -124,7 +153,7 @@ _scrub.addEventListener('pointerdown', ()=>{ _scrubbing = true; });
 window.addEventListener('pointerup', ()=>{ _scrubbing = false; });
 _scrub.addEventListener('input', e=> applyScrub(parseFloat(e.target.value)));
 function tickScrub(){
-  const on = !!(activeRoute && activeRoute.curve && naruto.visible);
+  const on = !!(journeyState.activeRoute && journeyState.activeRoute.curve && naruto.visible);
   scrubHud.style.display = on ? 'flex' : 'none';
   if(!on) return;
   if(!_scrubbing){                  // follow the auto-animation
@@ -179,8 +208,8 @@ function toggleWar(){
   warBtn.style.background = warOn ? 'rgba(150,30,15,.82)' : 'rgba(20,16,10,.7)';
   warBtn.textContent = warOn ? '⚔ Guerre ✓' : '⚔ Guerre';
 }
-warBtn.addEventListener('click', ()=> window.narutoCinematics?.toggle('war'));
-window.addEventListener('keydown', e=>{ if((e.key==='g'||e.key==='G') && !(e.target instanceof HTMLInputElement)) window.narutoCinematics?.toggle('war'); });
+warBtn.addEventListener('click', ()=> requestCinematic('toggle', 'war'));
+window.addEventListener('keydown', e=>{ if((e.key==='g'||e.key==='G') && !(e.target instanceof HTMLInputElement)) requestCinematic('toggle', 'war'); });
 function tickWar(t){
   if(!warOn) return;
   for(let i=0;i<NARMY;i++){
@@ -347,9 +376,9 @@ function tickPain(){
 const painBtn = document.createElement('button');
 painBtn.id = 'pain-btn'; painBtn.textContent = '🌀 Pain';
 painBtn.style.cssText='position:fixed;left:270px;bottom:18px;z-index:65;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);letter-spacing:.02em';
-painBtn.addEventListener('click', ()=> window.narutoCinematics?.activate('pain'));
+painBtn.addEventListener('click', ()=> requestCinematic('activate', 'pain'));
 document.body.appendChild(painBtn);
-window.addEventListener('keydown', e=>{ if((e.key==='x'||e.key==='X') && !(e.target instanceof HTMLInputElement)) window.narutoCinematics?.activate('pain'); });
+window.addEventListener('keydown', e=>{ if((e.key==='x'||e.key==='X') && !(e.target instanceof HTMLInputElement)) requestCinematic('activate', 'pain'); });
 
 /* ---------- Rasengan vs Chidori clash at the Valley of the End ---------- */
 const CLASH_C = {x:11, y:5.4, z:-11};   // valley world center, above the falls
@@ -411,9 +440,9 @@ function tickClash(t, dt){
 const clashBtn = document.createElement('button');
 clashBtn.id = 'clash-btn'; clashBtn.textContent = '⚡ Vallée';
 clashBtn.style.cssText='position:fixed;left:360px;bottom:18px;z-index:65;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);letter-spacing:.02em';
-clashBtn.addEventListener('click', ()=> window.narutoCinematics?.toggle('clash'));
+clashBtn.addEventListener('click', ()=> requestCinematic('toggle', 'clash'));
 document.body.appendChild(clashBtn);
-window.addEventListener('keydown', e=>{ if((e.key==='c'||e.key==='C') && !(e.target instanceof HTMLInputElement)) window.narutoCinematics?.toggle('clash'); });
+window.addEventListener('keydown', e=>{ if((e.key==='c'||e.key==='C') && !(e.target instanceof HTMLInputElement)) requestCinematic('toggle', 'clash'); });
 
 /* ---------- Bijūdama (Tailed Beast Bomb) fired on bijū click ---------- */
 const bijudamaGroup = new THREE.Group(); scene.add(bijudamaGroup);
@@ -421,9 +450,13 @@ const _bijudama = [];
 /* Clicking a tailed beast is noticed by the interface; the blast belongs
    here. Listening rather than being called was the last edge of the cycle
    (docs/modules-es.md). */
+// The GLB export below offers the last one struck, so it is remembered here.
+let lastBijuu = null;
 window.addEventListener('naruto:bijuu-struck', event => {
   const bijuu = event.detail?.bijuu;
-  if (bijuu) fireBijudama(bijuu);
+  if (!bijuu) return;
+  lastBijuu = bijuu;
+  fireBijudama(bijuu);
 });
 
 function fireBijudama(b){
@@ -616,7 +649,7 @@ function toggleGeo(){
 }
 function tickGeo(t){
   if(!geoOn) return;
-  const map = GEO_STATUS[currentPhase] || GEO_STATUS.all;
+  const map = GEO_STATUS[journeyState.phase] || GEO_STATUS.all;
   const pulse = 0.4 + Math.abs(Math.sin(t*1.4))*0.35;
   for(const g of _geoRings){
     const st = map[g.id] || 'N';
@@ -633,18 +666,18 @@ window.addEventListener('keydown', e=>{ if((e.key==='j'||e.key==='J') && !(e.tar
 const kuramaBtn = document.createElement('button');
 kuramaBtn.id='kurama-btn'; kuramaBtn.textContent='🦊 Kurama';
 kuramaBtn.style.cssText='position:fixed;left:450px;bottom:18px;z-index:65;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;letter-spacing:.02em';
-kuramaBtn.addEventListener('click', ()=> window.narutoCinematics?.toggle('kurama')); document.body.appendChild(kuramaBtn);
+kuramaBtn.addEventListener('click', ()=> requestCinematic('toggle', 'kurama')); document.body.appendChild(kuramaBtn);
 const madaraBtn = document.createElement('button');
 madaraBtn.id='madara-btn'; madaraBtn.textContent='👁 Madara';
 madaraBtn.style.cssText='position:fixed;left:550px;bottom:18px;z-index:65;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;letter-spacing:.02em';
-madaraBtn.addEventListener('click', ()=> window.narutoCinematics?.toggle('madara')); document.body.appendChild(madaraBtn);
+madaraBtn.addEventListener('click', ()=> requestCinematic('toggle', 'madara')); document.body.appendChild(madaraBtn);
 
 // GLB export — downloads the most recently clicked bijū chibi (defaults to Kurama)
 const glbBtn = document.createElement('button');
 glbBtn.id='glb-btn'; glbBtn.textContent='⬇ GLB';
 glbBtn.style.cssText='position:fixed;left:650px;bottom:18px;z-index:65;padding:8px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;letter-spacing:.02em';
 function exportSelectedBijuu(){
-  const target = window._lastBijuu || _bijuu[8];
+  const target = lastBijuu || _bijuu[8];
   if(!target || !target.m) return Promise.resolve(false);
   return new Promise(resolve=>{
     new GLTFExporter().parse(
@@ -669,8 +702,8 @@ function exportSelectedBijuu(){
 glbBtn.addEventListener('click', exportSelectedBijuu);
 document.body.appendChild(glbBtn);
 window.addEventListener('keydown', e=>{ if(e.target instanceof HTMLInputElement) return;
-  if(e.key==='b'||e.key==='B') window.narutoCinematics?.toggle('kurama');
-  if(e.key==='n'||e.key==='N') window.narutoCinematics?.toggle('madara');
+  if(e.key==='b'||e.key==='B') requestCinematic('toggle', 'kurama');
+  if(e.key==='n'||e.key==='N') requestCinematic('toggle', 'madara');
 });
 
 /* ---------- Encyclopedia — characters / clans / jutsu ---------- */
@@ -986,7 +1019,7 @@ function tickOcean(t, dt){
 
 /* ---------- keyboard shortcuts legend (collapsible) ---------- */
 (function(){
-  const items=(globalThis.NarutoShortcuts?.SHORTCUTS||[]).map(s=>[s.display,s.label]);
+  const items=NarutoShortcuts.SHORTCUTS.map(s=>[s.display,s.label]);
   const btn=document.createElement('button'); btn.id='kbd-toggle'; btn.textContent='?';
   btn.setAttribute('aria-label','Raccourcis clavier');
   btn.style.cssText='position:fixed;left:18px;bottom:18px;z-index:65;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 15px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)';
@@ -1157,4 +1190,15 @@ scene.traverse(o=>{
   }
 });
 
-
+// What the builders after this one read from it.
+return {
+  get clashOn() { return clashOn; }, encModal, exportSelectedBijuu,
+  get geoOn() { return geoOn; }, get kuramaOn() { return kuramaOn; },
+  get madaraOn() { return madaraOn; },
+  get painActive() { return painActive; }, renderEnc, startPain,
+  stopPain, tickBijudama, tickClash, tickClock, tickConstellations,
+  tickDuo, tickGeo, tickKurama, tickMadara, tickPain, tickScrub, tickTSO,
+  tickWar, tickWhirlpool, toggleClash, toggleGeo, toggleKurama,
+  toggleMadara, toggleWar, get warOn() { return warOn; }, warsPanel,
+};
+}

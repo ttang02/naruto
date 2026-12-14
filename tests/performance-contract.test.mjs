@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
+import { readTerrain } from './support/terrain-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -23,7 +25,7 @@ test('atlas keeps canonical villages at every zoom level', async () => {
   assert.match(atlas, /document\.body\.dataset\.atlasLod=lodMode/);
   assert.doesNotMatch(atlas, /const overviewVillages=\[makeAtlasKonoha/);
   assert.doesNotMatch(atlas, /village\.visible=canonicalVisible/);
-  assert.match(loop, /globalThis\.AtlasVillageLOD\?\.tick\(camera,controls\.target\)/);
+  assert.match(loop, /atlas\.tickVillageLod\(camera,controls\.target\)/);
 });
 
 test('inspection LOD fades remote labels and inactive markers', async () => {
@@ -34,7 +36,7 @@ test('inspection LOD fades remote labels and inactive markers', async () => {
 
 test('ocean shader keeps core realism without expensive decorative layers', async () => {
   const source = await read('src/core/scene-bootstrap.js');
-  const terrain = await read('src/world/terrain.js');
+  const terrain = await readTerrain();
   assert.match(source, /fresnel/i);
   assert.match(source, /specular/i);
   assert.match(source, /foam/i);
@@ -52,7 +54,7 @@ test('ocean shader keeps core realism without expensive decorative layers', asyn
 test('atmospheric sky has procedural clouds and follows the active camera', async () => {
   const scene = await read('src/core/scene-bootstrap.js');
   const loop = await read('src/core/render-loop.js');
-  const ui = await read('src/features/routes-and-ui.js');
+  const ui = await readUi();
   assert.match(scene, /uCloudCover/);
   assert.match(scene, /float fbm\(/);
   assert.match(scene, /sunDisc/);
@@ -63,7 +65,7 @@ test('atmospheric sky has procedural clouds and follows the active camera', asyn
 });
 
 test('quality UI exposes AUTO HD ECO and applies scene profiles', async () => {
-  const source = await read('src/features/routes-and-ui.js');
+  const source = await readUi();
   assert.match(source, /\['auto',\s*'hd',\s*'eco'\]/);
   assert.match(source, /aria-pressed/);
   assert.match(source, /applySceneQuality/);

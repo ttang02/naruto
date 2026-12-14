@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import { readTerrain } from './support/terrain-source.mjs';
 
-const terrainSource=await readFile(new URL('../src/world/terrain.js',import.meta.url),'utf8');
+const terrainSource=await readTerrain();
 
 test('forest clusters use fused coloured silhouettes in one instanced draw call',()=>{
   const treeFactory=terrainSource.slice(terrainSource.indexOf('function makeAtlasTreeGeometry'),terrainSource.indexOf('function forestCluster'));

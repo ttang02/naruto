@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readTerrainSync } from './support/terrain-source.mjs';
 
 const { NarutoKonohaPlan: plan } = await import('../src/data/konoha-plan.js');
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -95,7 +96,7 @@ test('the avenue crosses the canal exactly once, on a bridge', () => {
 });
 
 test('every Konoha builder takes its positions from the plan', () => {
-  const terrain = read('src/world/terrain.js');
+  const terrain = readTerrainSync();
   for (const id of ['ichiraku', 'academy', 'hospital', 'training-ground']) {
     assert.match(terrain, new RegExp(`NarutoKonohaPlan\\.landmark\\('${id}'\\)`), `${id} has its own coordinates again`);
   }

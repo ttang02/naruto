@@ -2,7 +2,13 @@
    The atlas keeps a faint memory of all three eras while the active chapter
    receives a moving chakra pulse and brighter milestones. Close inspections
    hide the layer so architecture remains the visual priority. */
-(()=>{
+import * as THREE from 'three';
+import { LOCATIONS, ROUTES } from '../data/world.js';
+
+export function buildStoryCartography({ stage }) {
+  const {
+    camera, controls, scene,
+  } = stage;
   const root=new THREE.Group();
   root.name='Narrative atlas routes';
   scene.add(root);
@@ -158,5 +164,6 @@
   updateSelection(selectedLocation);
   setPhase(activePhase);
 
-  globalThis.StoryCartography=Object.freeze({root,entries,selectionBeacon,setPhase,tick});
-})();
+  // What the render loop reads from it.
+  return { tick };
+}

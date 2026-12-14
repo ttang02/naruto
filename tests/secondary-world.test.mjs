@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 
 test('secondary world loads after terrain and before marker generation', async () => {
-  const source = await read('src/app.js');
-  const terrain = source.indexOf("'./world/terrain.js'");
-  const secondary = source.indexOf("'./world/secondary-world.js'");
-  const markers = source.indexOf("'./characters/actors-and-markers.js'");
+  const source = await read('src/core/build-world.js');
+  const terrain = source.indexOf('buildTerrain({');
+  const secondary = source.indexOf('buildSecondaryWorld({');
+  const markers = source.indexOf('buildActorsAndMarkers({');
   assert.ok(terrain >= 0 && secondary > terrain && markers > secondary);
 });
 
@@ -19,7 +20,7 @@ test('secondary nations are searchable locations with authored close shots', asy
     assert.match(source, new RegExp(`id:'${id}'`));
   }
   assert.match(source, /camera:\{distance:/);
-  const ui = await read('src/features/routes-and-ui.js');
+  const ui = await readUi();
   assert.match(ui, /const locationShot = villageShot \|\| loc\.camera \|\| null/);
 });
 
@@ -47,11 +48,11 @@ test('micro landmarks, traffic and local weather are protected by camera LOD', a
   assert.match(source, /microLayer\.visible=close/);
   assert.match(source, /detailLayer\.visible=lifeLayer\.visible=mid/);
   const loop = await read('src/core/render-loop.js');
-  assert.match(loop, /globalThis\.SecondaryWorld\?\.tick\(t,camera\)/);
+  assert.match(loop, /secondary\.tick\(t,camera\)/);
 });
 
 test('atlas presentation preserves biome colour at overview altitude', async () => {
-  const ui = await read('src/features/routes-and-ui.js');
+  const ui = await readUi();
   assert.match(ui, /const overviewFog = THREE\.MathUtils\.smoothstep\(camera\.position\.y, 82, 205\)/);
   assert.match(ui, /scene\.fog\.near = THREE\.MathUtils\.lerp\(108, 205, overviewFog\)/);
   assert.match(ui, /scene\.fog\.far = THREE\.MathUtils\.lerp\(330, 520, overviewFog\)/);

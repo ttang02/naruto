@@ -1,7 +1,16 @@
 /* Reference-board world pass.
    Translates the supplied art bible into three readable scales:
    nation silhouettes, regional architecture, and close environmental detail. */
-(()=>{
+import * as THREE from 'three';
+import { NarutoKonohaPlan } from '../data/konoha-plan.js';
+
+export function buildReferenceWorldDesign({ stage, terrain, secondary }) {
+  const {
+    camera, controls, reducedMotion, renderer, scene,
+  } = stage;
+  const {
+    iwaVillage, kiriVillage, konohaVillage, kumoVillage, sunaVillage,
+  } = terrain;
   const ART_BIBLE=Object.freeze({
     konoha:{nation:'Land of Fire',biome:'Forest kingdom',climate:'warm rain and autumn leaves',materials:['clay tile','cinnabar wood','aged cedar','moss stone'],architecture:['forest temple','vermilion bridge','tree sanctuary','cliff pavilion'],palette:[0x3f5b3d,0x9c3b2b,0x6d432a,0xc7a46b]},
     suna:{nation:'Land of Wind',biome:'Desert basin',climate:'dust storm and wind erosion',materials:['sandstone','adobe','tanned leather','copper alloy'],architecture:['circular fortress','wind tower','oasis court','trade caravan'],palette:[0xb88952,0xd0a56b,0x875236,0x4b5350]},
@@ -212,8 +221,7 @@
 
   // Secondary regions: keep the existing authored cities and reinforce the
   // most important silhouettes from the expanded-world board.
-  const secondary=globalThis.SecondaryWorld;
-  function landmark(name){return secondary?.landmarkLayer?.getObjectByName(name);}
+  function landmark(name){return secondary.landmarkLayer.getObjectByName(name);}
 
   const ame=landmark('Amegakure - rain city silhouette');
   if(ame){
@@ -396,5 +404,7 @@
     renderer.shadowMap.needsUpdate=true;
   }
   tick(0);
-  globalThis.ReferenceWorldDesign=Object.freeze({ART_BIBLE,root,silhouetteLayer,regionalLayer,detailLayer,climateLayer,climateFields,tick});
-})();
+
+  // What the render loop reads from it.
+  return { tick };
+}

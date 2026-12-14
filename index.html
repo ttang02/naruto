@@ -15,8 +15,8 @@
 <meta name="twitter:title" content="Odyssée Uzumaki · Carte du Monde Ninja" />
 <meta name="twitter:description" content="Carte 3D interactive du monde de Naruto : explorez les nations shinobi et retracez le périple de Naruto Uzumaki." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%20fill='none'%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20stroke='%23c15a2c'%20stroke-width='1.5'/%3E%3Cpath%20d='M16%207c4%203%206%206%206%209s-2%206-6%209c-4-3-6-6-6-9s2-6%206-9z'%20stroke='%23c15a2c'%20stroke-width='1.5'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='2.4'%20fill='%23c15a2c'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="vendor/fonts/fonts.css?v=atlas-2026.12.01.3" />
-<link rel="stylesheet" href="styles.css?v=atlas-2026.12.01.3" />
+<link rel="stylesheet" href="vendor/fonts/fonts.css?v=atlas-2026.12.01.19" />
+<link rel="stylesheet" href="styles.css?v=atlas-2026.12.01.19" />
 <!-- Local copies: the atlas runs with no network. Refresh with `npm run vendor`. -->
 <script type="importmap">
 {
@@ -27,8 +27,47 @@
   }
 }
 </script>
+<!-- app.js imports src/core/build-world.js only once it runs, that file names the
+     fourteen builders, the terrain names its nine parts and the interface its four:
+     three round trips,
+     one after the other.
+     Naming them here lets the browser fetch the whole graph at once; the hrefs
+     must match the imports exactly, or the preload is wasted
+     (tests/web-quality.test.mjs). -->
+<link rel="modulepreload" href="src/core/build-world.js" />
+<link rel="modulepreload" href="src/core/scene-bootstrap.js" />
+<link rel="modulepreload" href="src/world/terrain.js" />
+<link rel="modulepreload" href="src/world/terrain/land.js" />
+<link rel="modulepreload" href="src/world/terrain/forests.js" />
+<link rel="modulepreload" href="src/world/terrain/waterways.js" />
+<link rel="modulepreload" href="src/world/terrain/hamlets.js" />
+<link rel="modulepreload" href="src/world/terrain/landmarks.js" />
+<link rel="modulepreload" href="src/world/terrain/peaks.js" />
+<link rel="modulepreload" href="src/world/terrain/konoha.js" />
+<link rel="modulepreload" href="src/world/terrain/villages.js" />
+<link rel="modulepreload" href="src/world/terrain/overlay.js" />
+<link rel="modulepreload" href="src/world/secondary-world.js" />
+<link rel="modulepreload" href="src/characters/actors-and-markers.js" />
+<link rel="modulepreload" href="src/world/atlas-design.js" />
+<link rel="modulepreload" href="src/world/canonical-village-art.js" />
+<link rel="modulepreload" href="src/world/reference-world-design.js" />
+<link rel="modulepreload" href="src/features/routes-and-ui.js" />
+<link rel="modulepreload" href="src/features/ui/discovery.js" />
+<link rel="modulepreload" href="src/features/ui/core.js" />
+<link rel="modulepreload" href="src/features/ui/tour.js" />
+<link rel="modulepreload" href="src/features/ui/recorder.js" />
+<link rel="modulepreload" href="src/features/ui/daylight.js" />
+<link rel="modulepreload" href="src/features/ui/nightlife.js" />
+<link rel="modulepreload" href="src/world/story-cartography.js" />
+<link rel="modulepreload" href="src/features/world-effects.js" />
+<link rel="modulepreload" href="src/features/cinematics.js" />
+<link rel="modulepreload" href="src/features/shinobi-actions.js" />
+<link rel="modulepreload" href="src/features/shinobi-center.js" />
+<link rel="modulepreload" href="src/core/render-loop.js" />
 </head>
 <body class="map-only">
+
+<a class="skip-link" href="#main">Aller à la carte</a>
 
 <div id="boot-error" role="alert" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;background:#ece5d2;color:#26221a;font-family:system-ui,sans-serif;text-align:center;padding:24px;">
   <p style="max-width:32ch;font-size:1rem;line-height:1.5;margin:0;">Échec du chargement du moteur 3D. Rechargez la page ; si le problème persiste, les fichiers de vendor/ sont peut-être absents.</p>
@@ -61,11 +100,14 @@
 
 <div id="loader" class="loader">
   <div class="loader__ring"></div>
-  <div class="loader__txt"><span class="ja">忍の世界を読み込む</span><span>Calibrating shinobi world</span></div>
+  <div class="loader__txt"><span class="ja">忍の世界を読み込む</span><span lang="en">Calibrating shinobi world</span></div>
 </div>
 
-<canvas id="scene"></canvas>
-<div id="labels"></div>
+<main id="main" tabindex="-1" aria-label="Carte du monde ninja">
+  <h1 class="sr-only">Odyssée Uzumaki · Carte 3D du monde ninja</h1>
+  <canvas id="scene" role="img" aria-label="Carte 3D interactive du monde ninja. Au clavier : Ctrl+K pour chercher un lieu, ou le Centre shinobi."></canvas>
+  <div id="labels"></div>
+</main>
 
 <!-- top bar -->
 <header class="hud hud--top">
@@ -122,7 +164,7 @@
     </div>
     <div class="speed-ctl" title="Vitesse trajet">
       <span class="speed-ctl__k">VIT</span>
-      <input type="range" id="speed-slider" min="0.4" max="2.0" step="0.1" value="1.0" />
+      <input type="range" id="speed-slider" aria-label="Vitesse du trajet" min="0.4" max="2.0" step="0.1" value="1.0" />
     </div>
   </div>
 </header>
@@ -222,7 +264,7 @@
 
 <!-- minimap -->
 <div class="minimap" id="minimap" aria-hidden="true">
-  <canvas id="minimap-canvas" width="160" height="120"></canvas>
+  <canvas id="minimap-canvas" width="160" height="120" aria-hidden="true"></canvas>
   <div class="minimap__label">RADAR</div>
 </div>
 
@@ -274,6 +316,6 @@
   </div>
 </div>
 
-<script type="module" src="src/app.js?v=atlas-2026.12.01.3"></script>
+<script type="module" src="src/app.js?v=atlas-2026.12.01.19"></script>
 </body>
 </html>

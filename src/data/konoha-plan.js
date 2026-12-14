@@ -334,6 +334,3 @@ export const NarutoKonohaPlan = Object.freeze({
   toWorld, landmark, distanceToSegment, distanceToPolyline, clearanceFrom, insideWall, isFree,
   footprint, overlaps, boxClearance, boxInsideWall, isLotFree, planHouses, bridges,
 });
-
-// Read as a bare name by the classic chunks until the loader goes (docs/modules-es.md).
-globalThis.NarutoKonohaPlan = NarutoKonohaPlan;

@@ -85,6 +85,3 @@ export const NarutoQualityPolicy = Object.freeze({
   selectInitialTier,
   createAdaptiveState,
 });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoQualityPolicy = NarutoQualityPolicy;

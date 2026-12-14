@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/action-registry.js');
+const loaded = await import('../src/features/action-registry.js');
 
-const { create } = globalThis.NarutoActionRegistry;
+const { create } = loaded.NarutoActionRegistry;
 
 test('lists actions by group and executes a supported action', async () => {
   const events = [];

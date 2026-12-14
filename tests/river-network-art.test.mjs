@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import { readTerrain } from './support/terrain-source.mjs';
 
-const terrainSource=await readFile(new URL('../src/world/terrain.js',import.meta.url),'utf8');
+const terrainSource=await readTerrain();
 
 test('continental rivers are painterly terrain ribbons rather than emissive tubes',()=>{
   const riverFactory=terrainSource.slice(terrainSource.indexOf('function makeAtlasRiver'),terrainSource.indexOf('function makeRiverSandbars'));

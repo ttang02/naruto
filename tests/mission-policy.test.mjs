@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/mission-policy.js');
+const loaded = await import('../src/features/mission-policy.js');
 
-const policy = globalThis.NarutoMissionPolicy;
+const policy = loaded.NarutoMissionPolicy;
 
 test('completes the Wave escort in stop order', () => {
   let state = policy.start(policy.initialState(), 'waves-escort');

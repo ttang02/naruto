@@ -40,6 +40,3 @@ function labelForProgress(route, progress) {
 export const NarutoJourneyProgress = Object.freeze({
   stepIndexForProgress, describeStep, labelForProgress,
 });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoJourneyProgress = NarutoJourneyProgress;

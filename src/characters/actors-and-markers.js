@@ -1,4 +1,14 @@
-﻿function makeNaruto(){
+﻿import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import * as THREE from 'three';
+import { LOCATIONS } from '../data/world.js';
+import { journeyState } from '../core/journey-state.js';
+
+export function buildActorsAndMarkers({ stage }) {
+const {
+  camera, scene,
+} = stage;
+
+function makeNaruto(){
   const g = new THREE.Group();
   const orangeM = new THREE.MeshStandardMaterial({color:0xee7a1c, roughness:0.7});
   const blueM   = new THREE.MeshStandardMaterial({color:0x215a85, roughness:0.7});
@@ -785,3 +795,11 @@ LOCATIONS.filter(l => l.kind).forEach(loc=>{
 const routeGroup = new THREE.Group();
 scene.add(routeGroup);
 
+// What the builders after this one read from it.
+return {
+  applyTransformation, burstGroup, bursts, emitBurst, emitPulse,
+  kakashiChar, markerHits, markerObjs, naruto, routeGroup, sakuraChar,
+  sasuke, SASUKE_LAG, get team7Enabled() { return team7Enabled; },
+  tickAura, tickPulseRings, tickShake, TRANSFORM_MAP, triggerShake,
+};
+}

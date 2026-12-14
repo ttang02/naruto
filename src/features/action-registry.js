@@ -51,6 +51,3 @@ function create(actions = [], options = {}) {
 }
 
 export const NarutoActionRegistry = Object.freeze({ create });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoActionRegistry = NarutoActionRegistry;

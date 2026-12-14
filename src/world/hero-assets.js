@@ -35,7 +35,7 @@ function dress(root, tint) {
   });
 }
 
-export async function loadHeroAssets(scene, { version } = {}) {
+export async function loadHeroAssets(scene, { renderer, version } = {}) {
   let manifest;
   try {
     const response = await fetch(versioned('heroes.json', version));
@@ -77,7 +77,7 @@ export async function loadHeroAssets(scene, { version } = {}) {
     }
   }));
 
-  if (globalThis.narutoRenderer?.shadowMap) globalThis.narutoRenderer.shadowMap.needsUpdate = true;
+  if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;
   globalThis.NarutoHeroAssets = Object.freeze({ placed: [...placed], rejected });
   return { placed };
 }

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import { readTerrain } from './support/terrain-source.mjs';
 
-const terrainSource=await readFile(new URL('../src/world/terrain.js',import.meta.url),'utf8');
+const terrainSource=await readTerrain();
 
 test('atlas bridges expose six region-specific architectural silhouettes',()=>{
   assert.match(terrainSource,/function makeAtlasBridge\(cx, cy, rotation=0, scale=1, style='timber'\)/);

@@ -1,4 +1,7 @@
-(function attachCinematicController(root) {
+/* One cinematic at a time: activating a scene stops the one before it. Pure,
+   so Node checks it; the scenes it switches between are wired in
+   ./cinematics.js. */
+const create = (function attachCinematicController(root) {
   'use strict';
 
   function create(definitions, options = {}) {
@@ -51,40 +54,7 @@
   }
 
   root.NarutoCinematicController = Object.freeze({ create });
-
-  if (root.document && typeof toggleWar === 'function') {
-    const ensure = (read, toggle, desired) => { if (Boolean(read()) !== desired) toggle(); };
-    root.narutoCinematics = create({
-      war: {
-        start: () => ensure(() => warOn, toggleWar, true),
-        stop: () => ensure(() => warOn, toggleWar, false),
-        tick: (t, dt) => { tickWar(t); tickBijudama(dt); },
-      },
-      pain: {
-        start: startPain,
-        stop: stopPain,
-        tick: () => tickPain(),
-        isRunning: () => painActive,
-      },
-      clash: {
-        start: () => ensure(() => clashOn, toggleClash, true),
-        stop: () => ensure(() => clashOn, toggleClash, false),
-        tick: tickClash,
-      },
-      kurama: {
-        start: () => ensure(() => kuramaOn, toggleKurama, true),
-        stop: () => ensure(() => kuramaOn, toggleKurama, false),
-        tick: tickKurama,
-      },
-      madara: {
-        start: () => ensure(() => madaraOn, toggleMadara, true),
-        stop: () => ensure(() => madaraOn, toggleMadara, false),
-        tick: tickMadara,
-      },
-    }, {
-      emit: (name, detail) => root.dispatchEvent(new CustomEvent(name, { detail })),
-    });
-  }
+  return create;
 })(globalThis);
 
-const cinematicController = globalThis.narutoCinematics || null;
+export { create as createCinematicController };

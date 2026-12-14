@@ -17,10 +17,19 @@ function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
 }
 
+// The Center is built after this module is loaded, so it is told by event.
+function centerStatus(message) {
+  globalThis.dispatchEvent(new CustomEvent('naruto:center-status', { detail: { message } }));
+}
+
+function centerRefresh() {
+  globalThis.dispatchEvent(new CustomEvent('naruto:center-refresh'));
+}
+
 function notify() {
   saveState();
   globalThis.dispatchEvent(new CustomEvent('naruto:missions-changed', { detail: { state: getState() } }));
-  if (typeof globalThis.renderShinobiCenter === 'function') globalThis.renderShinobiCenter();
+  centerRefresh();
 }
 
 function getState() {
@@ -53,13 +62,13 @@ function startMission(id) {
   if (!mission) return { ok: false };
   if (state.activeId && state.activeId !== id && pendingSwitchId !== id) {
     pendingSwitchId = id;
-    globalThis.setShinobiCenterStatus?.('Une mission est déjà active. Appuyez encore pour la remplacer.');
-    globalThis.renderShinobiCenter?.();
+    centerStatus('Une mission est déjà active. Appuyez encore pour la remplacer.');
+    centerRefresh();
     return { ok: false, needsConfirmation: true };
   }
   state = policy.start(state, id);
   pendingSwitchId = null;
-  globalThis.setShinobiCenterStatus?.(`Mission acceptée : ${mission.title}`);
+  centerStatus(`Mission acceptée : ${mission.title}`);
   notify();
   return { ok: true };
 }
@@ -77,7 +86,7 @@ function advance(kind, id) {
     showCompletion(activeMission);
     globalThis.dispatchEvent(new CustomEvent('naruto:mission-completed', { detail: { id: activeMission.id } }));
   } else {
-    globalThis.setShinobiCenterStatus?.(`Étape validée : ${activeMission.title}`);
+    centerStatus(`Étape validée : ${activeMission.title}`);
   }
   notify();
 }
@@ -106,6 +115,3 @@ function renderInto(panel) {
 globalThis.addEventListener('naruto:location-selected', (event) => advance('location', event.detail?.id));
 globalThis.addEventListener('naruto:action-triggered', (event) => advance('action', event.detail?.id));
 export const narutoMissions = Object.freeze({ getState, startMission, renderInto });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.narutoMissions = narutoMissions;

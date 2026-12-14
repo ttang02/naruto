@@ -94,6 +94,3 @@ export const NarutoMissionPolicy = Object.freeze({
   visit: (state, id) => advance(state, 'location', id),
   trigger: (state, id) => advance(state, 'action', id),
 });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoMissionPolicy = NarutoMissionPolicy;

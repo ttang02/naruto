@@ -64,18 +64,25 @@ transition de phase — pas seulement leurs durées CSS.
 
 ## Architecture
 
-Pas de bundler. `index.html` charge `src/app.js` en module ES ; celui-ci importe
-Three.js, GSAP et **douze modules du projet**, puis charge les quatorze fichiers
-restants de `chunks` en scripts classiques, dans l'ordre.
+Pas de bundler. `index.html` charge `src/app.js` en module ES. Celui-ci importe
+Three.js, GSAP et les modules sans effet de construction (données, états,
+politiques), puis `src/core/build-world.js`, qui appelle les quatorze
+constructeurs du monde l'un après l'autre. Le terrain en est un à lui seul : un
+compositeur (`src/world/terrain.js`) qui appelle neuf parties
+(`src/world/terrain/`), et l'interface en est un autre
+(`src/features/routes-and-ui.js`, six parties dans `src/features/ui/`).
 
-Ces quatorze-là partagent encore une portée lexicale globale : c'est ce qui
-permet à l'un d'appeler `controls`, `camera` ou `startTour` définis par un autre
-sans import. C'est aussi ce qu'on est en train de démonter —
-[docs/modules-es.md](docs/modules-es.md) tient le plan, l'état mesuré et les
-raisons pour lesquelles une conversion mécanique échouerait.
+Tout est module ES, et chaque constructeur est une fonction : elle reçoit ce
+qu'elle lit chez les précédents et retourne ce que les suivants lisent chez elle
+(`buildTerrain({ stage })`). Importer un fichier ne construit rien ; l'ordre de
+construction est écrit à un seul endroit. Entre les constructeurs, ce qui ne
+peut pas être un argument est une annonce (`naruto:center-open`…) ; aucun nom
+ne passe plus par `window` ou `globalThis` d'un constructeur à l'autre.
+[docs/modules-es.md](docs/modules-es.md) tient l'état mesuré, ce qui reste et
+l'historique du chantier.
 
 ```bash
-node scripts/module-graph.mjs   # le graphe réel, ses cycles, ses budgets
+node scripts/module-graph.mjs   # qui lit quoi chez qui, et ce qui ne colle pas
 ```
 
 | Dossier | Rôle |
@@ -102,16 +109,18 @@ soudera et l'animation disparaîtra sans erreur. Les bras des personnages et les
 sphères de Vérité-Recherchée le font déjà. `?nobatch` rend le monde tel qu'il
 est écrit, un maillage par appel, pour comparer.
 
-L'ordre de `chunks` dans `src/app.js` est significatif : le terrain doit exister
+L'ordre des appels dans `src/core/build-world.js` est significatif : le terrain doit exister
 avant les marqueurs, les marqueurs avant les trajets, les trajets avant la
 cartographie narrative. Plusieurs tests verrouillent cet ordre.
 
 ### Version de build
 
-`BUILD_VERSION` dans `src/app.js` est ajouté en query à chaque module chargé.
-`index.html` porte la même chaîne sur `styles.css` et `src/app.js`. **Les trois
-doivent rester synchronisées** : sinon un navigateur peut servir une feuille de
-style ou un graphe de modules périmé et masquer silencieusement une correction.
+`BUILD_VERSION` dans `src/app.js` est écrit sur `<html data-build>`.
+`index.html` porte la même chaîne en query sur `styles.css`, sur les polices et
+sur `src/app.js`. **Elles doivent rester synchronisées** : sinon un navigateur
+peut servir une feuille de style ou un point d'entrée périmé et masquer
+silencieusement une correction. Les autres modules sont identifiés par leur URL
+seule, sans query.
 
 ### Présentation atlas
 

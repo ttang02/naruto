@@ -1,6 +1,15 @@
 /* Canonical village art pass: procedural PBR surfaces, instanced detail,
    atmospheric GPU particles and village-specific camera shot metadata. */
-(function buildCanonicalVillageArt(){
+import * as THREE from 'three';
+import gsap from 'gsap';
+
+export function buildCanonicalVillageArt({ stage, terrain }) {
+  const {
+    canvas, reducedMotion, renderer, scene,
+  } = stage;
+  const {
+    iwaVillage, kiriVillage, konohaVillage, kumoVillage, sunaVillage,
+  } = terrain;
   const VILLAGES={
     konoha:{group:konohaVillage,center:new THREE.Vector3(-3,1.25,-4),radius:9,color:0xd96a38,mode:0,distance:56,targetY:2.0,elevation:0.69,orbit:0.04,presentation:{eyebrow:'Village caché de la Feuille',ja:'木ノ葉隠れの里',landmarks:[
       {label:'Rocher des Hokage',description:'La falaise monumentale veille sur Konoha et raconte la succession de ses dirigeants.',target:[-3,4.6,-10.2],distance:22,elevation:0.46,orbit:0.02},
@@ -408,5 +417,6 @@
     if(landmarkBeacon.visible && !reducedMotion) landmarkBeacon.rotation.y=time*0.45;
   }
 
-  globalThis.CanonicalVillageArt=Object.freeze({focus:focusVillage,focusLandmark,blur:blurVillage,tick:tickVillageArt,villages:VILLAGES,get focused(){return focusedVillage;}});
-})();
+  // What the interface and the render loop read from it.
+  return { blurVillage, focusLandmark, focusVillage, tickVillageArt };
+}

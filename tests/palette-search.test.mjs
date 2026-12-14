@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/palette-search.js');
-const { search, fold, scoreText } = globalThis.NarutoPaletteSearch;
+const loaded = await import('../src/features/palette-search.js');
+const { search, fold, scoreText } = loaded.NarutoPaletteSearch;
 
 const entries = [
   { kind: 'place', id: 'valley-end', label: 'Vallée de la Fin', terms: ['Vallée de la Fin', '終末の谷', 'Frontière du Son'], featured: true },

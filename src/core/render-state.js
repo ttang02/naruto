@@ -18,6 +18,3 @@ export const renderState = {
   // Measured, for the performance readout behind the backtick key.
   fps: 0,
 };
-
-// Read as a bare name by the classic chunks until the loader goes.
-globalThis.renderState = renderState;

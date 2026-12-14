@@ -25,6 +25,3 @@ const SHORTCUTS = [
 ];
 
 export const NarutoShortcuts = Object.freeze({ SHORTCUTS });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoShortcuts = NarutoShortcuts;

@@ -1,264 +1,221 @@
-/* Maps the dependencies the chunk loader leaves implicit.
+/* Maps the dependencies between the world builders.
 
-   Every chunk is a classic script, so its top-level `const`, `let`, `function`
-   and `class` land in one shared lexical scope. That is what lets
-   `render-loop.js` call `tickTSO()` from `world-effects.js` without an import —
-   and what makes the real dependency graph invisible.
+   Each builder is a function (`buildTerrain({ stage })`) that receives what it
+   reads from the builders before it and returns what the builders after it
+   read from it. `src/core/build-world.js` calls them in order, so the graph is
+   written down in one place; this reads it from there, then reads each builder
+   to find out what it asks for and what it hands back.
 
-   This reads the sources, works out which chunk declares each name and which
-   chunks use it, and reports the graph, its cycles, and where the current load
-   order disagrees with a topological one.
+   A builder can itself be a composer: `src/world/terrain.js` calls nine parts
+   in order, and is read the same way, one level down.
+
+   What it can catch that the language cannot: destructuring a name the other
+   builder does not return gives `undefined`, not an error, and the line that
+   uses it fails minutes later, on the first click that reaches it.
 
    node scripts/module-graph.mjs           summary
-   node scripts/module-graph.mjs --cycles  every cycle found
    node scripts/module-graph.mjs --json    machine-readable */
 
 import { readFile } from 'node:fs/promises';
+import { posix } from 'node:path';
 
 const root = new URL('../', import.meta.url);
-const read = (path) => readFile(new URL(path, root), 'utf8');
+const read = async (path) => (await readFile(new URL(path, root), 'utf8')).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 
-// Names the platform or the entry point provides, not another chunk.
-const AMBIENT = new Set([
-  'THREE', 'OrbitControls', 'CSS2DRenderer', 'CSS2DObject', 'EffectComposer', 'RenderPass',
-  'UnrealBloomPass', 'GLTFExporter', 'BufferGeometryUtils', 'gsap',
-  'window', 'document', 'globalThis', 'console', 'performance', 'localStorage', 'location',
-  'history', 'navigator', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout',
-  'clearTimeout', 'setInterval', 'clearInterval', 'matchMedia', 'fetch', 'URL', 'URLSearchParams',
-  'Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'Map', 'Set', 'WeakMap',
-  'Promise', 'Error', 'RegExp', 'Float32Array', 'Uint16Array', 'Uint32Array', 'Int32Array',
-  'CustomEvent', 'Event', 'KeyboardEvent', 'HTMLElement', 'HTMLInputElement', 'HTMLCanvasElement',
-  'Image', 'Blob', 'FileReader', 'AudioContext', 'webkitAudioContext', 'MediaRecorder',
-  'Infinity', 'NaN', 'undefined', 'null', 'true', 'false', 'this', 'arguments',
-]);
+// Passed along by the caller, not produced by a builder.
+const AMBIENT = new Set(['breathe']);
 
-const KEYWORDS = new Set([
-  'const', 'let', 'var', 'function', 'class', 'return', 'if', 'else', 'for', 'while', 'do',
-  'switch', 'case', 'break', 'continue', 'new', 'typeof', 'instanceof', 'in', 'of', 'delete',
-  'void', 'try', 'catch', 'finally', 'throw', 'await', 'async', 'yield', 'export', 'import',
-  'default', 'extends', 'super', 'static', 'get', 'set', 'from', 'as',
-]);
+/* A comment or a string that says `terrain.js` is not a read of `terrain`. */
+const code = (source) => source
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1')
+  .replace(/'(?:\\.|[^'\\\n])*'/g, "''");
 
-/* Only declarations made at the top level are shared: anything nested sits
-   inside a function or a block and cannot be seen from another chunk.
-
-   Depth has to be tracked across lines rather than guessed per line — plenty
-   of declarations here span several lines, and a line-local guess reads the
-   continuation as a fresh statement and harvests locals out of it. */
-function declarations(source) {
-  const names = new Set();
-  let depth = 0;
-  let pending = '';       // the head of a declaration still being read
-  let pendingKind = null;
-
-  /* Splits `a = 1, b = f(x, y), c` into its declarators on the commas that sit
-     outside every bracket, then keeps the name in front of each `=`. Reading
-     past the `=` is what harvested object-literal keys as if they were
-     module-level names. */
-  const harvest = (head) => {
-    const declarators = [];
-    let level = 0;
-    let current = '';
-    for (const char of head) {
-      if ('([{'.includes(char)) level += 1;
-      else if (')]}'.includes(char)) level -= 1;
-      if (char === ',' && level === 0) { declarators.push(current); current = ''; continue; }
-      current += char;
-    }
-    declarators.push(current);
-
-    for (const declarator of declarators) {
-      const binding = declarator.split('=')[0].trim();
-      if (/^[[{]/.test(binding)) {
-        // Destructuring: every bound name, not the properties it reads from.
-        for (const match of binding.matchAll(/([A-Za-z_$][\w$]*)\s*(?:[,}\]]|$)/g)) names.add(match[1]);
-        continue;
-      }
-      const name = binding.match(/^([A-Za-z_$][\w$]*)/);
-      if (name) names.add(name[1]);
-    }
-  };
-
-  for (const raw of source.split(/\r?\n/)) {
-    const line = raw
-      .replace(/\/\*[\s\S]*?\*\//g, ' ')
-      .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ')
-      .replace(/`(?:\\.|[^`\\])*`/g, ' ')
-      .replace(/'(?:\\.|[^'\\])*'/g, ' ')
-      .replace(/"(?:\\.|[^"\\])*"/g, ' ');
-
-    if (depth === 0 && !pending) {
-      const fn = line.match(/^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/)
-        || line.match(/^(?:export\s+)?class\s+([A-Za-z_$][\w$]*)/);
-      if (fn) names.add(fn[1]);
-      const decl = line.match(/^(?:export\s+)?(const|let|var)\s+(.*)$/);
-      if (decl) { pendingKind = decl[1]; pending = decl[2]; }
-    } else if (pending) {
-      pending += ` ${line}`;
-    }
-
-    for (const char of line) {
-      if ('([{'.includes(char)) depth += 1;
-      else if (')]}'.includes(char)) depth -= 1;
-    }
-
-    // The statement is complete once the brackets balance again.
-    if (pending && depth <= 0) { harvest(pending); pending = ''; pendingKind = null; depth = Math.max(0, depth); }
-    depth = Math.max(0, depth);
+/* Is `name` used in `body` outside the span of its own destructuring? A property
+   key (`camera: '<path…>'`) is a different `camera`, so it does not count. */
+function mentions(body, name, from, to) {
+  const found = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g');
+  for (const match of body.matchAll(found)) {
+    if (match.index >= from && match.index < to) continue;
+    const before = body.slice(0, match.index).trimEnd();
+    const after = body.slice(match.index + name.length).trimStart();
+    const isKey = after[0] === ':' && after[1] !== ':' && /[{,]$/.test(before);
+    if (!isKey) return true;
   }
-  return names;
+  return false;
 }
 
-/* Strips what would otherwise look like identifiers: comments, strings,
-   template literals, regular expressions, and property accesses. */
-function identifiers(source) {
-  const stripped = source
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ')
-    .replace(/`(?:\\.|\$\{[^}]*\}|[^`\\])*`/g, ' ')
-    .replace(/'(?:\\.|[^'\\])*'/g, ' ')
-    .replace(/"(?:\\.|[^"\\])*"/g, ' ')
-    .replace(/\.\s*[A-Za-z_$][\w$]*/g, '.')      // property access
-    .replace(/([A-Za-z_$][\w$]*)\s*:/g, ' ');    // object keys and labels
-
-  const used = new Set();
-  for (const match of stripped.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)) {
-    const name = match[1];
-    if (!KEYWORDS.has(name) && !AMBIENT.has(name)) used.add(name);
+/* The names a builder hands back: `return { a, b, get c() { return c; } };`.
+   A plain builder's own return sits at column 0 (nested returns are indented);
+   a composer is an async function whose return is indented by two. */
+function returned(source, composer) {
+  let marker = composer ? '\n  return {' : '\nreturn {';
+  // A builder whose body is indented (shinobi-actions) ends the same way a
+  // composer does: the last statement, closed by the function's own brace.
+  if (!composer && !source.includes(marker)) {
+    const last = source.lastIndexOf('\n  return {');
+    if (last > -1 && /^\n  return \{(?:[^\n]*\};|[\s\S]*?\n  \};)\s*\n\}\s*$/.test(source.slice(last))) marker = '\n  return {';
   }
-  return used;
+  const found = source.lastIndexOf(marker) + 1;
+  if (found < 1) return [];
+  const start = source.indexOf('{', found);
+  let depth = 0, end = start;
+  for (; end < source.length; end++) {
+    if (source[end] === '{') depth++;
+    if (source[end] === '}' && --depth === 0) break;
+  }
+  const names = [];
+  let nest = 0, item = '';
+  for (const ch of source.slice(start + 1, end)) {
+    if (ch === '(' || ch === '{') nest++;
+    if (ch === ')' || ch === '}') nest--;
+    if (ch === ',' && nest === 0) { names.push(item); item = ''; } else item += ch;
+  }
+  names.push(item);
+  return names.map((entry) => entry.trim().match(/^(?:get\s+)?([\w$]+)/)?.[1]).filter(Boolean);
 }
 
-const app = await read('src/app.js');
-
-/* Only the classic chunks share a lexical scope, so only they belong in this
-   graph. Anything `app.js` imports is a real module: its top-level names are
-   its own, and two modules may use the same name without colliding. Read the
-   `chunks` array itself rather than every path-shaped string in the file. */
-const chunkList = app.slice(app.indexOf('const chunks = ['), app.indexOf('];', app.indexOf('const chunks = [')));
-const order = [...chunkList.matchAll(/'\.\/([\w/-]+\.js)'/g)].map((match) => `src/${match[1]}`);
-const moduleImports = [...app.matchAll(/^import\s+(?:[^'"]*from\s+)?'\.\/([\w/-]+\.js)'/gm)]
-  .map((match) => `src/${match[1]}`);
-
-/* Every name bound anywhere in a chunk — parameters and locals included. A use
-   only crosses a chunk boundary when the name is not bound locally, otherwise
-   a local called `scene` reads as a dependency on the scene module. */
-function localBindings(source) {
-  const names = new Set();
-  const patterns = [
-    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g,
-    // The name of a nested function binds locally too. Missing this attributed
-    // three files' own `tick` to the render loop's, inventing forward edges.
-    /\bfunction\s+([A-Za-z_$][\w$]*)/g,
-    /\bfunction\s*[A-Za-z_$\w$]*\s*\(([^)]*)\)/g,
-    /\b([A-Za-z_$][\w$]*)\s*=>/g,
-    /\(([^)]*)\)\s*=>/g,
-    /\bcatch\s*\(\s*([A-Za-z_$][\w$]*)/g,
-    /\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g,
-  ];
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      for (const part of match[1].split(',')) {
-        const name = part.trim().replace(/^\.\.\./, '').match(/^([A-Za-z_$][\w$]*)/);
-        if (name) names.add(name[1]);
-      }
-    }
-  }
-  return names;
-}
-
-const chunks = [];
-for (const path of order) {
+/* Reads one composer file: which builders it imports, in which order it calls
+   them, and what each one asks for and returns. Recurses into any of them that
+   is a composer in turn. */
+async function analyse(path, level = 0, inherited = []) {
   const source = await read(path);
-  const declares = declarations(source);
-  const locals = localBindings(source);
-  const uses = new Set();
-  for (const name of identifiers(source)) {
-    // Declared here, at any depth, so any reference resolves locally.
-    if (!declares.has(name) && !locals.has(name)) uses.add(name);
+  const dir = posix.dirname(path);
+  const fileOf = new Map();
+  for (const match of source.matchAll(/^import\s*\{\s*(build\w+)\s*\}\s*from\s*'(\.{1,2}\/[\w/-]+\.js)'/gm)) {
+    fileOf.set(match[1], posix.normalize(posix.join(dir, match[2])));
   }
-  chunks.push({ path, declares, uses });
-}
+  // const terrain = await buildTerrain({ stage, breathe });   buildSecondaryWorld({ stage, terrain });
+  const steps = [...source.matchAll(/^\s*(?:const\s+(\w+)\s*=\s*)?(?:await\s+)?(build\w+)\((?:\{([^}]*)\})?\)/gm)]
+    .filter((match) => fileOf.has(match[2]))
+    .map((match) => ({
+      result: match[1] || null,
+      fn: match[2],
+      file: fileOf.get(match[2]),
+      args: (match[3] ?? '').split(',').map((part) => part.trim()).filter(Boolean),
+    }));
+  const producer = new Map(steps.filter((step) => step.result).map((step) => [step.result, step]));
+  const position = new Map(steps.map((step, at) => [step.fn, at]));
 
-// Which chunk owns each shared name. A name declared twice is reported: in one
-// scope that is a redeclaration error waiting to happen.
-const owner = new Map();
-const duplicated = [];
-for (const chunk of chunks) {
-  for (const name of chunk.declares) {
-    if (owner.has(name)) duplicated.push({ name, first: owner.get(name), second: chunk.path });
-    else owner.set(name, chunk.path);
-  }
-}
-
-const edges = new Map(chunks.map((chunk) => [chunk.path, new Map()]));
-for (const chunk of chunks) {
-  for (const name of chunk.uses) {
-    const from = owner.get(name);
-    if (!from || from === chunk.path) continue;
-    const bucket = edges.get(chunk.path);
-    bucket.set(from, [...(bucket.get(from) || []), name]);
-  }
-}
-
-/* Tarjan, so a cycle is reported once with all of its members. */
-function stronglyConnected() {
-  const index = new Map(); const low = new Map(); const stack = []; const onStack = new Set();
-  const groups = []; let counter = 0;
-
-  const walk = (node) => {
-    index.set(node, counter); low.set(node, counter); counter += 1;
-    stack.push(node); onStack.add(node);
-    for (const next of edges.get(node).keys()) {
-      if (!index.has(next)) { walk(next); low.set(node, Math.min(low.get(node), low.get(next))); }
-      else if (onStack.has(next)) low.set(node, Math.min(low.get(node), index.get(next)));
+  const builders = [];
+  for (const step of steps) {
+    const text = await read(step.file);
+    const body = code(text);
+    const params = text.match(new RegExp(`export\\s+(?:async\\s+)?function\\s+${step.fn}\\(\\{([^}]*)\\}`))?.[1]
+      ?.split(',').map((part) => part.trim().split('=')[0].trim()).filter(Boolean) ?? [];
+    const asked = new Map();   // param -> names read from it
+    const want = (param, name) => { if (!asked.has(param)) asked.set(param, new Set()); asked.get(param).add(name); };
+    const idle = [];           // asked for in the destructuring, never used below it
+    for (const match of body.matchAll(/^ {0,2}const\s*\{([^}]*)\}\s*=\s*(\w+);/gm)) {
+      if (!params.includes(match[2])) continue;
+      for (const item of match[1].split(',').map((part) => part.trim()).filter(Boolean)) {
+        const [name, local = name] = item.split('=')[0].split(':').map((part) => part.trim());
+        want(match[2], name);
+        if (!mentions(body, local, match.index, match.index + match[0].length)) idle.push(`${match[2]}.${name}`);
+      }
     }
-    if (low.get(node) === index.get(node)) {
-      const group = [];
-      let member;
-      do { member = stack.pop(); onStack.delete(member); group.push(member); } while (member !== node);
-      if (group.length > 1) groups.push(group);
+    // Names that change after the build are read as `param.name`, never copied.
+    for (const param of params) {
+      for (const match of body.matchAll(new RegExp(`(?<![\\w$.])${param}\\.([A-Za-z_$][\\w$]*)`, 'g'))) want(param, match[1]);
     }
-  };
-  for (const chunk of chunks) if (!index.has(chunk.path)) walk(chunk.path);
-  return groups;
-}
-
-const cycles = stronglyConnected();
-const short = (path) => path.replace('src/', '');
-const position = new Map(order.map((path, i) => [path, i]));
-
-// An edge pointing forward means a chunk uses a name declared by a chunk that
-// has not run yet — safe only if the use is deferred inside a function.
-const forward = [];
-for (const [path, targets] of edges) {
-  for (const [target, names] of targets) {
-    if (position.get(target) > position.get(path)) forward.push({ from: short(path), to: short(target), names: [...names] });
+    const parts = text.match(/^import\s*\{\s*build\w+\s*\}\s*from\s*'\.\//m) ? await analyse(step.file, level + 1, params) : null;
+    // What the parts read from what the composer was itself given is read, for the
+    // level above, from the composer.
+    if (parts) for (const [param, names] of parts.passedUp) for (const name of names) want(param, name);
+    builders.push({ ...step, params, asked, idle, returns: returned(text, Boolean(parts)), parts });
   }
+
+  // A composer also reads the results of the builders it calls: `land.mist`.
+  const reads = new Map();
+  for (const match of code(source).matchAll(/(?<![\w$.])(\w+)\.([A-Za-z_$][\w$]*)/g)) {
+    if (producer.has(match[1])) { if (!reads.has(match[1])) reads.set(match[1], new Set()); reads.get(match[1]).add(match[2]); }
+  }
+
+  const missing = [], forward = [], mismatched = [];
+  const used = new Set();
+  const ownersReturns = (fn) => new Set(builders.find((other) => other.fn === fn).returns);
+  for (const builder of builders) {
+    const wanted = builder.args.filter((arg) => !AMBIENT.has(arg));
+    const takes = builder.params.filter((param) => !AMBIENT.has(param));
+    if (wanted.join() !== takes.join()) {
+      mismatched.push(`${builder.fn}: ${path} passes {${builder.args}} but it takes {${builder.params}}`);
+    }
+    for (const arg of wanted) {
+      const made = producer.get(arg);
+      if (inherited.includes(arg)) continue;
+      if (!made || position.get(made.fn) >= position.get(builder.fn)) forward.push(`${builder.fn} is given ${arg} before it exists`);
+    }
+    for (const [param, names] of builder.asked) {
+      const made = producer.get(param);
+      if (!made) continue;
+      const have = ownersReturns(made.fn);
+      for (const name of names) {
+        used.add(`${made.fn}.${name}`);
+        if (!have.has(name)) missing.push(`${builder.fn} reads ${param}.${name}, which ${made.fn} does not return`);
+      }
+    }
+  }
+  for (const [param, names] of reads) {
+    const made = producer.get(param);
+    const have = ownersReturns(made.fn);
+    for (const name of names) {
+      used.add(`${made.fn}.${name}`);
+      if (!have.has(name)) missing.push(`${path} reads ${param}.${name}, which ${made.fn} does not return`);
+    }
+  }
+  const passedUp = new Map();
+  for (const builder of builders) {
+    for (const [param, names] of builder.asked) {
+      if (!inherited.includes(param) || producer.has(param)) continue;
+      if (!passedUp.has(param)) passedUp.set(param, new Set());
+      names.forEach((name) => passedUp.get(param).add(name));
+    }
+  }
+  const unused = builders.flatMap((builder) => builder.returns.filter((name) => !used.has(`${builder.fn}.${name}`)).map((name) => `${builder.fn}.${name}`));
+  const uses = builders.reduce((total, builder) => total + [...builder.asked].filter(([param]) => producer.has(param)).reduce((sum, [, names]) => sum + names.size, 0), 0)
+    + [...reads.values()].reduce((sum, names) => sum + names.size, 0);
+
+  // The composer's own return is read by the builders after it, one level up,
+  // so only the parts' returns are checked here.
+  const idle = builders.flatMap((builder) => builder.idle.map((name) => `${builder.fn} takes ${name} and never uses it`));
+  return { path, level, builders, missing, forward, mismatched, unused, idle, uses, passedUp };
 }
+
+const top = await analyse('src/core/build-world.js');
+
+// What the level above reads of a composer is checked there; here only the parts.
+const flat = (group) => [group, ...group.builders.flatMap((builder) => (builder.parts ? flat(builder.parts) : []))];
+const groups = flat(top);
+const files = (group) => group.builders.flatMap((builder) => [builder.file, ...(builder.parts ? files(builder.parts) : [])]);
+
+const sum = (key) => groups.flatMap((group) => group[key]);
+const result = {
+  order: top.builders.map((builder) => builder.file),
+  builders: top.builders.map((builder) => ({
+    fn: builder.fn,
+    file: builder.file,
+    result: builder.result,
+    needs: [...builder.asked].map(([param, names]) => ({ from: [...groups.flatMap((g) => g.builders)].find((b) => b.result === param)?.fn ?? param, names: [...names].sort() })),
+    returns: builder.returns,
+    parts: builder.parts ? builder.parts.builders.map((part) => part.fn) : undefined,
+  })),
+  files: files(top),
+  crossBuilderUses: top.uses,
+  crossPartUses: groups.slice(1).reduce((total, group) => total + group.uses, 0),
+  missing: sum('missing'), forward: sum('forward'), mismatched: sum('mismatched'), unused: sum('unused'), idle: sum('idle'),
+};
 
 if (process.argv.includes('--json')) {
-  console.log(JSON.stringify({
-    order: order.map(short),
-    modules: moduleImports.map(short),
-    edges: [...edges].map(([path, targets]) => ({ from: short(path), to: [...targets].map(([t, names]) => ({ chunk: short(t), names })) })),
-    cycles: cycles.map((group) => group.map(short)),
-    forward,
-    duplicated,
-  }, null, 2));
+  console.log(JSON.stringify(result));
 } else {
-  console.log(`${chunks.length} chunks · ${owner.size} shared names\n`);
-  console.log('chunk                              declares  depends on');
-  for (const chunk of chunks) {
-    const targets = [...edges.get(chunk.path).keys()].map(short);
-    console.log(`${short(chunk.path).padEnd(34)} ${String(chunk.declares.size).padStart(8)}  ${targets.length ? targets.join(', ') : '—'}`);
+  console.log(`${top.builders.length} builders · ${top.uses} names read across builders · ${result.crossPartUses} across parts\n`);
+  console.log('builder'.padEnd(28), 'needs'.padEnd(46), 'returns');
+  for (const builder of result.builders) {
+    const needs = builder.needs.map((need) => `${need.from.replace(/^build/, '')}(${need.names.length})`).join(' ') || '—';
+    console.log(builder.fn.padEnd(28), needs.padEnd(46), builder.returns.length, builder.parts ? `  = ${builder.parts.length} parts` : '');
   }
-  console.log(`\ncycles: ${cycles.length}`);
-  for (const group of cycles) console.log(`  ${group.length} chunks: ${group.map(short).join(' ⇄ ')}`);
-  console.log(`\nforward references (used before the declaring chunk runs): ${forward.length}`);
-  if (process.argv.includes('--cycles')) {
-    for (const entry of forward) console.log(`  ${entry.from} → ${entry.to}: ${entry.names.slice(0, 8).join(', ')}`);
+  for (const [title, list] of [['asked for but not returned', result.missing], ['used before it is built', result.forward], ['arguments that do not match the signature', result.mismatched], ['returned and never read', result.unused], ['taken and never used', result.idle]]) {
+    console.log(`\n${title} (${list.length})`);
+    for (const line of list) console.log('  ' + line);
   }
-  console.log(`\nnames declared in more than one chunk: ${duplicated.length}`);
-  for (const entry of duplicated.slice(0, 10)) console.log(`  ${entry.name}: ${short(entry.first)} and ${short(entry.second)}`);
 }

@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.cjs",
     "test": "node --test \"tests/*.test.mjs\"",
+    "test:behaviour": "node --test --test-concurrency=1 \"tests/behaviour/*.behaviour.mjs\"",
     "vendor": "node scripts/vendor-libs.mjs",
     "vendor:check": "node scripts/vendor-libs.mjs --check"
   },

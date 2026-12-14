@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/journal-policy.js');
-const { summarise, rankFor, remainingForNextRank, RANKS } = globalThis.NarutoJournalPolicy;
+const loaded = await import('../src/features/journal-policy.js');
+const { summarise, rankFor, remainingForNextRank, RANKS } = loaded.NarutoJournalPolicy;
 
 const places = [
   { id: 'konoha', name: 'Konohagakure', nation: 'Pays du Feu', kind: 'major' },

@@ -1,7 +1,20 @@
+import { NarutoQualityPolicy } from './quality-policy.js';
+import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import * as THREE from 'three';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import gsap from 'gsap';
+import { LOCATIONS, PALETTE } from '../data/world.js';
+import { renderState } from './render-state.js';
+
+export function buildSceneBootstrap() {
+
 const canvas = document.getElementById('scene');
 const labelsRoot = document.getElementById('labels');
 
-const qualityPolicy = globalThis.NarutoQualityPolicy;
+const qualityPolicy = NarutoQualityPolicy;
 const passiveMotionEnabled = false;
 try { renderState.quality = qualityPolicy.normalizeMode(localStorage.getItem('naruto.quality')); } catch (_) {}
 const coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -56,13 +69,6 @@ labelRenderer.domElement.style.pointerEvents = 'none';
 labelsRoot.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-/* A classic script's top-level `const` lives in the shared lexical scope, not
-   on the global object, so a module cannot see it. `app.js` orchestrates the
-   static batch once the world is built and needs the scene by name until this
-   file becomes a module too (docs/modules-es.md). */
-globalThis.narutoScene = scene;
-// The hero-asset loader is a module and needs to refresh the shadow map.
-globalThis.narutoRenderer = renderer;
 scene.background = new THREE.Color(PALETTE.bg);
 scene.fog = new THREE.Fog(PALETTE.bg, 145, 360);
 
@@ -1256,3 +1262,17 @@ function territoryColor(x, z){
   return col;
 }
 
+// What the builders after this one read from it.
+return {
+  _akas, _bijuu, _fireEmblemTex, _signTex, _softTex,
+  get activeQualityProfile() { return activeQualityProfile; },
+  applySceneQuality, BIJUU, get bloomEnabled() { return bloomEnabled; },
+  camera, canvas, coarsePointer, get composer() { return composer; },
+  controls, getSceneQualityTier, hemiLight, labelRenderer, labelsRoot,
+  leafBurst, moon, moonHalo, passiveMotionEnabled, playShunshin,
+  qualityPolicy, reducedMotion, renderer, scene, SKY_DAY, SKY_MOON_DIR,
+  SKY_NGT, skyDome, skyMat, sun, territoryColor, tickBijuu, tickLore,
+  tickLore2, trailHiddenPoint, water, waterMat,
+  get webglContextLost() { return webglContextLost; },
+};
+}

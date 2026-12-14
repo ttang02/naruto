@@ -100,14 +100,8 @@ const ATLAS_ROAD_PATHS=[
   [[66,13],[73,12],[81,10],[89,7],[96,4]],
   [[-8,-33],[-9,-40],[-7,-48]],
 ];
-/* Read as bare names by the classic chunks until the loader goes
-   (docs/modules-es.md). */
 export {
   ATLAS_LAND_SPECS, HEIGHT_HOTSPOTS, VILLAGE_SITES,
   ATLAS_RIVER_PATHS, ATLAS_ROAD_PATHS, terrainNoise, smoothstep,
 };
 
-Object.assign(globalThis, {
-  ATLAS_LAND_SPECS, HEIGHT_HOTSPOTS, VILLAGE_SITES,
-  ATLAS_RIVER_PATHS, ATLAS_ROAD_PATHS, terrainNoise, smoothstep,
-});

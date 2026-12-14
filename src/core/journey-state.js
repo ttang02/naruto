@@ -1,4 +1,4 @@
-/* Where Naruto is along the active route, and what shape he is in.
+/* The route being told: which one, where Naruto is along it, and in what shape.
 
    Six files read this and three write it: the interface starts and scrubs the
    route, the effects read the position to place the aura and the pursuit
@@ -12,6 +12,13 @@
    the readers need the current value, and an exported binding copied at import
    time would freeze at its initial value. */
 export const journeyState = {
+  // The chapter chosen in the HUD: p1 · p2 · p3 · all.
+  phase: 'p1',
+  // The drawn routes of that chapter (null on the whole-world view), and when
+  // the drawing started. The interface sets them; the loop and effects read.
+  activeRoute: null,
+  sasukeRoute: null,
+  routeStartT: 0,
   // 0 → 1 along the active route's curve.
   t: 0,
   // The previous frame's `t`, so a checkpoint crossing can be detected.
@@ -26,6 +33,3 @@ export const journeyState = {
   // base · sage · kyubi · rikudo — the transformation the route has reached.
   form: 'base',
 };
-
-// Read as a bare name by the classic chunks until the loader goes.
-globalThis.journeyState = journeyState;

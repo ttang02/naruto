@@ -22,7 +22,5 @@ const ELKANJI = {
   Foudre:{k:'雷',c:'#d4a838'}, Eau:{k:'水',c:'#4a90b0'},
 };
 
-/* Read as bare names by the classic chunks until the loader goes. */
 export { LORE, ELKANJI };
 
-Object.assign(globalThis, { LORE, ELKANJI });

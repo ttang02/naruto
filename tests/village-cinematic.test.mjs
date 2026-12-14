@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -25,7 +26,7 @@ test('major villages expose close oblique cinematic shots and presentation copy'
 });
 
 test('village focus lowers the orbit limit and sequences camera and UI with GSAP', async () => {
-  const source = await read('src/features/routes-and-ui.js');
+  const source = await readUi();
 
   assert.match(source, /controls\.minDistance=28/);
   assert.match(source, /controls\.minDistance=92/);

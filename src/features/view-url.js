@@ -92,6 +92,3 @@ export const NarutoViewURL = Object.freeze({
   initial: () => ({ ...initial }),
   current: () => ({ ...current }),
 });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoViewURL = NarutoViewURL;

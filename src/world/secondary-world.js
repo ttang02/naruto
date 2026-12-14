@@ -1,7 +1,16 @@
 /* Secondary nations and world-life pass.
    The overview keeps only strong silhouettes; authored detail and movement appear
    when the camera approaches, so the atlas stays readable and inexpensive. */
-(()=>{
+import * as THREE from 'three';
+import { dayNight } from '../core/day-night.js';
+
+export function buildSecondaryWorld({ stage, terrain }) {
+  const {
+    camera, controls, scene,
+  } = stage;
+  const {
+    onLand,
+  } = terrain;
   const root = new THREE.Group();
   root.name = 'Secondary nations and world life';
   const transitionLayer = new THREE.Group();
@@ -463,5 +472,7 @@
   detailLayer.visible=false;
   microLayer.visible=false;
   lifeLayer.visible=false;
-  globalThis.SecondaryWorld=Object.freeze({root,transitionLayer,landmarkLayer,detailLayer,microLayer,lifeLayer,tick});
-})();
+
+  // What the reference design and the render loop read from it.
+  return { landmarkLayer, tick };
+}

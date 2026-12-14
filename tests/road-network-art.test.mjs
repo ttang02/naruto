@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readTerrain } from './support/terrain-source.mjs';
 
 const root=new URL('../',import.meta.url);
 
 test('permanent roads are terrain ribbons with an instanced milestone layer',async()=>{
-  const source=await readFile(new URL('src/world/terrain.js',root),'utf8');
+  const source=await readTerrain();
   assert.match(source,/function makeAtlasRoad\(points,opts=\{\}\)/);
   assert.match(source,/Painterly trade road ribbon/);
   assert.match(source,/Pigment road material/);

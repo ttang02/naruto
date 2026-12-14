@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/features/journey-progress.js');
-const { stepIndexForProgress, describeStep, labelForProgress } = globalThis.NarutoJourneyProgress;
+const loaded = await import('../src/features/journey-progress.js');
+const { stepIndexForProgress, describeStep, labelForProgress } = loaded.NarutoJourneyProgress;
 
 // Partie I: five stops, so four arcs, with checkpoints at 0.25 / 0.5 / 0.75 / 1.
 const route = {

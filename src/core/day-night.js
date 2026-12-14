@@ -17,6 +17,3 @@
    assigning a third file's `let`: legal between classic scripts, impossible
    between modules. */
 export const dayNight = { mode: 'day', level: 0 };
-
-// Read as a bare name by the classic chunks until the loader goes.
-globalThis.dayNight = dayNight;

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
-await import('../src/features/shortcuts.js');
-const { SHORTCUTS } = globalThis.NarutoShortcuts;
+const loaded = await import('../src/features/shortcuts.js');
+const { SHORTCUTS } = loaded.NarutoShortcuts;
 
 /* The legend was written by hand beside the panel that drew it and had drifted
    from the code: it offered `K` for "Kanji nations", which nothing binds, and
@@ -15,7 +16,7 @@ const { SHORTCUTS } = globalThis.NarutoShortcuts;
    compares against. */
 
 test('every advertised key is actually bound', async () => {
-  const ui = await read('src/features/routes-and-ui.js');
+  const ui = await readUi();
   const effects = await read('src/features/world-effects.js');
   const handlers = ui + effects;
 
@@ -50,7 +51,7 @@ test('every entry carries a key, a binding and a plain description', () => {
 
 test('the legend is generated, not copied', async () => {
   const effects = await read('src/features/world-effects.js');
-  assert.match(effects, /NarutoShortcuts\?\.SHORTCUTS/);
+  assert.match(effects, /NarutoShortcuts\.SHORTCUTS/);
   // The old hand-written array must not come back.
   assert.ok(!effects.includes("['Espace','Lancer le trajet']"));
 });

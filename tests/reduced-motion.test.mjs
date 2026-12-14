@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -30,7 +31,7 @@ test('the opening camera descent is skipped, not merely shortened', async () => 
 });
 
 test('the phase transition effects bail out entirely', async () => {
-  const ui = await read('src/features/routes-and-ui.js');
+  const ui = await readUi();
   const flash = ui.slice(ui.indexOf('function phaseFlash'), ui.indexOf('function applyPhase'));
   assert.match(flash, /if\(reducedMotion\) return;/);
 

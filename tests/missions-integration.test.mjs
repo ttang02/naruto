@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 
 test('mission progress listens to visited locations and successful actions', async () => {
   const source = await readFile(new URL('src/features/missions.js', root), 'utf8');
-  const routes = await readFile(new URL('src/features/routes-and-ui.js', root), 'utf8');
+  const routes = await readUi();
 
   assert.match(source, /naruto:location-selected/);
   assert.match(source, /naruto:action-triggered/);

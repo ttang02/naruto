@@ -226,15 +226,12 @@ export const NarutoStaticBatcher = Object.freeze({
    build it have run — an import fires long before the scene exists.
    `?nobatch` renders the world as authored, one mesh per draw: the reference
    image when a batch is suspected of changing what the atlas looks like. */
-export function runStaticBatch(scene) {
+export function runStaticBatch(scene, { THREE, BufferGeometryUtils } = {}) {
   const disabled = typeof globalThis.location !== 'undefined'
     && new URLSearchParams(globalThis.location.search).has('nobatch');
-  if (disabled || !scene || !globalThis.THREE || !globalThis.BufferGeometryUtils) return null;
+  if (disabled || !scene || !THREE || !BufferGeometryUtils) return null;
 
-  const report = Object.freeze(batchScene(scene));
+  const report = Object.freeze(batchScene(scene, { THREE, BufferGeometryUtils }));
   globalThis.NarutoStaticBatchReport = report;
   return report;
 }
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoStaticBatcher = NarutoStaticBatcher;

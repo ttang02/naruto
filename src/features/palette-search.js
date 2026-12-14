@@ -65,6 +65,3 @@ function search(query, entries = [], limit = LIMIT) {
 }
 
 export const NarutoPaletteSearch = Object.freeze({ KIND_BONUS, LIMIT, fold, scoreText, scoreEntry, search });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoPaletteSearch = NarutoPaletteSearch;

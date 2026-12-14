@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-await import('../src/core/static-batcher.js');
-const { isBatchable, batchKey, planBatches, DEFAULT_SKIP } = globalThis.NarutoStaticBatcher;
+const loaded = await import('../src/core/static-batcher.js');
+const { isBatchable, batchKey, planBatches, DEFAULT_SKIP } = loaded.NarutoStaticBatcher;
 
 const mesh = (overrides = {}) => ({
   isMesh: true,
@@ -96,7 +96,7 @@ test('planning groups by draw state and skips lone meshes', () => {
 });
 
 test('objects a module still holds a reference to are preserved', () => {
-  const { collectPreserved } = globalThis.NarutoStaticBatcher;
+  const { collectPreserved } = loaded.NarutoStaticBatcher;
   // An actor rig: the walk cycle rotates the arms through `userData`.
   const armL = { isObject3D: true, traverse(v) { v(this); } };
   const glove = { isObject3D: true, traverse(v) { v(this); } };
@@ -115,7 +115,7 @@ test('objects a module still holds a reference to are preserved', () => {
 });
 
 test('a list of objects parked in userData is preserved too', () => {
-  const { collectPreserved } = globalThis.NarutoStaticBatcher;
+  const { collectPreserved } = loaded.NarutoStaticBatcher;
   // The truth-seeking orbs are placed one by one every frame. Welded into a
   // single buffer, `children[i]` found one mesh where six orbs used to be and
   // the frame threw on every tick.
@@ -136,13 +136,13 @@ test('layers rebuilt at runtime are skipped outright', () => {
 });
 
 test('the batcher stays inert without a scene or a merge helper', () => {
-  const { batchScene } = globalThis.NarutoStaticBatcher;
+  const { batchScene } = loaded.NarutoStaticBatcher;
   assert.deepEqual(batchScene(null), { roots: 0, merged: 0, removed: 0 });
   assert.deepEqual(batchScene({ children: [] }, { THREE: {}, BufferGeometryUtils: {} }), { roots: 0, merged: 0, removed: 0 });
 });
 
 test('shared geometry is only disposed once nothing else draws it', () => {
-  const { countGeometryUse } = globalThis.NarutoStaticBatcher;
+  const { countGeometryUse } = loaded.NarutoStaticBatcher;
   const shared = { uuid: 'g-shared' };
   const own = { uuid: 'g-own' };
   const scene = {

@@ -73,6 +73,3 @@ function summarise(locations = [], discovered = []) {
 }
 
 export const NarutoJournalPolicy = Object.freeze({ RANKS, KINDS, rankFor, nextRankFor, remainingForNextRank, summarise });
-
-// Still read by the classic chunks; removed with the loader (docs/modules-es.md).
-globalThis.NarutoJournalPolicy = NarutoJournalPolicy;

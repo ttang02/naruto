@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readUi } from './support/ui-source.mjs';
 
 const root = new URL('../', import.meta.url);
 
 test('recording stops media tracks and delays URL cleanup', async () => {
-  const routes = await readFile(new URL('src/features/routes-and-ui.js', root), 'utf8');
+  const routes = await readUi();
   assert.match(routes, /getTracks\(\)/);
   assert.match(routes, /NarutoMediaPolicy\.pickRecordingMime/);
   assert.match(routes, /NarutoMediaPolicy\.deferRevoke/);

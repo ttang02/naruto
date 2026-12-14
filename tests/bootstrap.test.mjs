@@ -23,6 +23,15 @@ test('quality policy loads before scene bootstrap', async () => {
   assert.ok(policyIndex < sceneIndex);
 });
 
+test('local modules are cache-busted and the development server disables stale responses', async () => {
+  const app = await readFile(new URL('src/app.js', root), 'utf8');
+  const server = await readFile(new URL('server.cjs', root), 'utf8');
+  assert.match(app, /const BUILD_VERSION = 'atlas-[^']+'/);
+  assert.match(app, /source\.searchParams\.set\('v', BUILD_VERSION\)/);
+  assert.match(app, /document\.documentElement\.dataset\.build = BUILD_VERSION/);
+  assert.match(server, /'Cache-Control': 'no-store'/);
+});
+
 test('Shinobi Center modules load after world features and before the render loop', async () => {
   const app = await readFile(new URL('src/app.js', root), 'utf8');
   const worldIndex = app.indexOf('./features/world-effects.js');

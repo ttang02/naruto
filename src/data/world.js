@@ -1,11 +1,11 @@
 ﻿const PALETTE = {
-  bg: 0xece5d2,         // parchment cream
-  water: 0x6ec4d4,      // vivid turquoise shallows
-  waterDeep: 0x3a8fa8,  // deep teal
+  bg: 0x020b13,         // deep atlas blue
+  water: 0x063c48,      // luminous teal wave crests
+  waterDeep: 0x010812,  // midnight ocean
   land: 0x9bb978,       // light sage
   landHi: 0xb1cc8a,
   landLow: 0x7d9a5c,
-  shore: 0xd8ca96,      // sand halo
+  shore: 0x238f8c,      // restrained turquoise coastline ink
   acc: 0xc15a2c,
   hot: 0xb73838,
   cold: 0x5a8ba6,
@@ -95,6 +95,52 @@ const POLY_KIRI_ISLANDS = [
 // South tiny island (波 wave) — enlarged into a real island
 const POLY_S_ISLAND = coast(expandPoly([[6, -28],[11, -27],[13, -30],[9, -31]], 1.7), 0.5, 2);
 
+// Peripheral lands complete the silhouette of the illustrated world atlas.
+// They sit outside the historic playable continent so existing story coordinates
+// and villages remain untouched.
+const POLY_GLACIER_W = coast([
+  [-38, 36],[-31, 44],[-20, 49],[-9, 47],[-3, 41],[-5, 34],[-14, 30],[-27, 31]
+], 0.75, 2);
+const POLY_GLACIER_E = coast([
+  [4, 39],[10, 48],[20, 51],[29, 47],[34, 40],[31, 33],[23, 29],[12, 31]
+], 0.75, 2);
+const POLY_WATER_SPINE = coast([
+  [16, 12],[20, 14],[24, 11],[25, 5],[23, 0],[24, -6],[21, -11],[18, -7],[17, -1],[15, 5]
+], 0.35, 2);
+const POLY_BAMBOO_EAST = coast([
+  [64, 16],[71, 22],[82, 23],[94, 19],[101, 11],[100, 3],[92, -4],[81, -5],
+  [72, -2],[65, -5],[61, 2],[61, 10]
+], 0.7, 2);
+const POLY_TEA_PENINSULA = coast([
+  [-11, -30],[-4, -29],[1, -34],[1, -42],[-3, -51],[-9, -55],[-14, -49],[-15, -39]
+], 0.55, 2);
+const POLY_FROST_FANG = coast([
+  [27, -27],[33, -28],[37, -35],[38, -44],[35, -52],[30, -55],[26, -48],[25, -38]
+], 0.45, 2);
+const POLY_SEA_COUNTRY = coast([
+  [2, -50],[10, -49],[18, -53],[20, -59],[14, -64],[4, -64],[-2, -59],[-3, -54]
+], 0.55, 2);
+const POLY_MOON_COUNTRY = coast([
+  [43, -47],[48, -48],[52, -53],[51, -59],[46, -62],[43, -58],[46, -54]
+], 0.35, 2);
+
+function ovalPoly(cx, cy, rx, ry, steps=10){
+  const points = [];
+  for(let i=0;i<steps;i++){
+    const a = (i/steps)*Math.PI*2;
+    const facet = i%2 ? 1.08 : 0.94;
+    points.push([cx + Math.cos(a)*rx*facet, cy + Math.sin(a)*ry*facet]);
+  }
+  return coast(points, 0, 1);
+}
+
+const POLY_ATLAS_ISLANDS = [
+  [13,-16,1.8,1.3],[19,-18,1.2,0.9],[22,-23,1.5,1.1],[29,-22,1.0,0.8],
+  [34,-17,1.4,1.0],[17,-29,1.1,0.8],[22,-32,0.9,0.7],[39,-29,1.2,0.8],
+  [-18,-43,1.6,1.1],[-20,-55,1.1,0.8],[-10,-61,1.3,0.9],[25,-59,1.4,1.0],
+  [34,-62,1.0,0.75],[41,-39,0.9,0.65],[-42,48,1.0,0.8],[-2,52,0.9,0.7],
+].map(([x,y,rx,ry])=>ovalPoly(x,y,rx,ry));
+
 const LOCATIONS = [
   // big kanji labels
   {id:'lbl-tsuchi', ja:'土', size:'mega', x:-46, z:18, type:'glyph'},
@@ -109,6 +155,18 @@ const LOCATIONS = [
   {id:'lbl-momo', ja:'桃', size:'big', x:-22, z:-7, type:'glyph'},
   {id:'lbl-wave', ja:'波', size:'mid', x:0, z:-22, type:'glyph'},
   {id:'lbl-uzu', ja:'元・渦', size:'mid', x:25, z:-7, type:'glyph'},
+  {id:'lbl-yuki', ja:'雪', size:'mega', x:-15, z:40, type:'glyph'},
+  {id:'lbl-kori', ja:'氷', size:'big', x:20, z:41, type:'glyph'},
+  {id:'lbl-cha', ja:'茶', size:'big', x:-8, z:-42, type:'glyph'},
+  {id:'lbl-umi', ja:'海', size:'big', x:9, z:-57, type:'glyph'},
+  {id:'lbl-tsuki', ja:'月', size:'big', x:47, z:-54, type:'glyph'},
+  {id:'lbl-take', ja:'竹', size:'mega', x:82, z:9, type:'glyph'},
+  {id:'region-yuki', ja:'PAYS DES NEIGES', size:'small', x:-15, z:36, type:'glyph'},
+  {id:'region-kori', ja:'TERRES DE GLACE', size:'small', x:20, z:37, type:'glyph'},
+  {id:'region-take', ja:'PAYS DU BAMBOU', size:'small', x:82, z:5, type:'glyph'},
+  {id:'region-cha', ja:'PAYS DU THÉ', size:'small', x:-8, z:-39, type:'glyph'},
+  {id:'region-umi', ja:'PAYS DE LA MER', size:'small', x:9, z:-55, type:'glyph'},
+  {id:'region-tsuki', ja:'PAYS DE LA LUNE', size:'small', x:47, z:-52, type:'glyph'},
 
   // great nations (interactive)
   {id:'konoha', name:'Konohagakure', ja:'木ノ葉隠れの里', nation:'Pays du Feu', elt:'Feu', x:-3, z:5, kind:'major',
@@ -125,6 +183,27 @@ const LOCATIONS = [
   // minor / story
   {id:'wave', name:'Pays des Vagues', ja:'波の国', nation:'Pays mineur', elt:'—', x:1, z:-21, kind:'minor',
     body:"Île pauvre reconnectée au continent par le pont Naruto. Premier combat décisif de l'équipe 7 contre Zabuza et Haku.", strip:[['Arc','Prologue'],['Épisodes','7–19'],['Étape','01']]},
+  {id:'ame', name:'Amegakure', ja:'雨隠れの里', nation:'Pays de la Pluie', elt:'Eau', x:-24, z:1, kind:'minor',
+    body:"Cité verticale de métal noyée sous une pluie permanente. Ses tours, conduites et canaux furent le berceau de Yahiko, Konan, Nagato puis de l’Akatsuki.", strip:[['Climat','Pluie'],['Architecture','Industrielle'],['Figure','Pain']],
+    camera:{distance:38,targetY:3.2,elevation:0.42,orbit:-0.3}},
+  {id:'kusa', name:'Kusagakure', ja:'草隠れの里', nation:'Pays de l’Herbe', elt:'Terre', x:-19, z:8, kind:'minor',
+    body:"Prairies hautes, forêts humides et postes frontaliers entourent le village de l’Herbe, à proximité du pont Tenchi et des réseaux d’Orochimaru.", strip:[['Biome','Prairie'],['Frontière','Pont Tenchi'],['Spécialité','Espionnage']],
+    camera:{distance:34,targetY:2.2,elevation:0.48,orbit:0.35}},
+  {id:'taki', name:'Takigakure', ja:'滝隠れの里', nation:'Pays de la Cascade', elt:'Eau', x:-15, z:-8, kind:'minor',
+    body:"Village dissimulé derrière une cascade monumentale, protégé par des falaises boisées. Patrie de Fū, jinchūriki de Chōmei, et de l’Eau des Héros.", strip:[['Biome','Cascade'],['Jinchūriki','Fū'],['Bijū','Chōmei']],
+    camera:{distance:30,targetY:3.1,elevation:0.4,orbit:0.18}},
+  {id:'oto', name:'Otogakure', ja:'音隠れの里', nation:'Pays du Son', elt:'—', x:6, z:22, kind:'minor',
+    body:"Réseau de grottes, laboratoires et repaires souterrains fondé par Orochimaru. Ses entrées discrètes cachent des salles d’expérimentation et de longs tunnels.", strip:[['Fondateur','Orochimaru'],['Architecture','Souterraine'],['Danger','Expériences']],
+    camera:{distance:34,targetY:2.8,elevation:0.38,orbit:-0.42}},
+  {id:'uzushio', name:'Uzushiogakure', ja:'渦潮隠れの里', nation:'Pays des Tourbillons', elt:'Eau', x:22, z:-6, kind:'minor',
+    body:"Ruines insulaires du village Uzumaki, autrefois allié de Konoha et maître du fūinjutsu. Des sceaux en spirale subsistent parmi les murs brisés et les courants.", strip:[['Clan','Uzumaki'],['Art','Fūinjutsu'],['État','Ruines']],
+    camera:{distance:36,targetY:2.4,elevation:0.43,orbit:0.52}},
+  {id:'yuga', name:'Yugakure', ja:'湯隠れの里', nation:'Pays des Sources Chaudes', elt:'Eau', x:8, z:17, kind:'minor',
+    body:"Ancien village ninja devenu région thermale paisible : bassins fumants, auberges de bois, rivières chaudes et collines verdoyantes.", strip:[['Biome','Sources chaudes'],['Ambiance','Paisible'],['Origine','Hidan']],
+    camera:{distance:34,targetY:2.1,elevation:0.46,orbit:-0.18}},
+  {id:'snow-country', name:'Pays de la Neige', ja:'雪の国', nation:'Terres boréales', elt:'Glace', x:-15, z:40, kind:'minor',
+    body:"Région de glaciers, lacs gelés et cols battus par les tempêtes. Une citadelle de glace domine les routes du nord.", strip:[['Biome','Glacier'],['Climat','Tempête'],['Landmark','Citadelle']],
+    camera:{distance:42,targetY:4.2,elevation:0.4,orbit:0.22}},
   {id:'valley-end', name:'Vallée de la Fin', ja:'終末の谷', nation:'Frontière du Son', elt:'—', x:11, z:11, kind:'battle',
     body:"Statues colossales de Hashirama et Madara surplombent la cascade. Première rupture entre Naruto et Sasuke à la frontière du Pays du Son.", strip:[['Arc','Récupération'],['Épisodes','107–135'],['Issue','Rupture']]},
   {id:'tenchi', name:'Pont Tenchi', ja:'天地橋', nation:'Pays de l\'Herbe', elt:'—', x:-22, z:9, kind:'minor',
@@ -132,7 +211,8 @@ const LOCATIONS = [
   {id:'myoboku', name:'Mont Myōboku', ja:'妙木山', nation:'Sanctuaire crapaud', elt:'Senjutsu', x:-12, z:-17, kind:'minor',
     body:"Montagne sacrée des crapauds. Naruto y maîtrise le mode Ermite avant l'invasion de Pain.", strip:[['Arc','Senjutsu'],['Épisodes','152–175'],['Étape','04']]},
   {id:'iron', name:'Pays du Fer', ja:'鉄の国', nation:'Samouraï', elt:'—', x:-4, z:24, kind:'minor',
-    body:"Montagnes enneigées gouvernées par les samouraïs sous Mifune. Sommet des Cinq Kage. Naruto y plaide pour Sasuke.", strip:[['Arc','Sommet 5 Kage'],['Épisodes','197–214'],['Étape','05']]},
+    body:"Montagnes enneigées gouvernées par les samouraïs sous Mifune. Sommet des Cinq Kage. Naruto y plaide pour Sasuke.", strip:[['Arc','Sommet 5 Kage'],['Épisodes','197–214'],['Étape','05']],
+    camera:{distance:42,targetY:4.0,elevation:0.4,orbit:-0.22}},
   {id:'turtle', name:'Île Tortue', ja:'島亀', nation:'Refuge Kumo', elt:'Eau', x:48, z:18, kind:'minor',
     body:"Tortue géante au large de Kumo. Confinement de Naruto pour maîtriser Kurama dans la Chute de la Vérité.", strip:[['Arc','Jinchūriki'],['Épisodes','243–275'],['Étape','06']]},
   {id:'battlefield', name:'Champ de bataille', ja:'忍界大戦', nation:'Front allié', elt:'—', x:33, z:18, kind:'battle',

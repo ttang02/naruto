@@ -36,7 +36,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.98;
+renderer.toneMappingExposure = 0.94;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // scene geometry + sun are static → render the shadow map ONCE, then freeze it.
@@ -53,20 +53,20 @@ labelsRoot.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PALETTE.bg);
-scene.fog = new THREE.Fog(PALETTE.bg, 115, 320);  // closer haze — distant peaks melt into atmosphere
+scene.fog = new THREE.Fog(PALETTE.bg, 145, 360);
 
-const camera = new THREE.PerspectiveCamera(38, 2, 0.1, 600);
-camera.position.set(0, 78, 88);
+const camera = new THREE.PerspectiveCamera(26, 2, 0.1, 700);
+camera.position.set(16, 220, 75);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, 0);
+controls.target.set(16, 0, 2);
 controls.enableDamping = true;
 controls.dampingFactor = 0.085;
 controls.rotateSpeed = 0.55;
 controls.panSpeed = 0.6;
 controls.zoomSpeed = 0.7;
-controls.minDistance = 50;
-controls.maxDistance = 180;
+controls.minDistance = 92;
+controls.maxDistance = 300;
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.minPolarAngle = Math.PI * 0.08;
 // idle cinematic auto-orbit: slow drift when user inactive, any input cancels
@@ -98,7 +98,7 @@ controls.addEventListener('start', markInput);
   window.addEventListener(ev, markInput, {passive:true}));
 
 /* ---------- lights ---------- */
-const hemiLight = new THREE.HemisphereLight(0xfff5dc, 0xc8d4b0, 0.95);
+const hemiLight = new THREE.HemisphereLight(0xffe9ca, 0x263f3d, 0.66);
 scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xfff8e6, 1.35);
 sun.position.set(48, 70, 36);
@@ -113,7 +113,7 @@ sun.shadow.camera.bottom = -90;
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.6;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xbfd2e0, 0.4);
+const fill = new THREE.DirectionalLight(0x8fb1bd, 0.24);
 fill.position.set(-40, 50, -30);
 scene.add(fill);
 
@@ -123,44 +123,53 @@ const waterGeometries = {
   hd: new THREE.PlaneGeometry(960, 960, 80, 80),
   eco: new THREE.PlaneGeometry(960, 960, 48, 48),
 };
+const emptyCoastMap = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+emptyCoastMap.needsUpdate = true;
 const waterMat = new THREE.ShaderMaterial({
   uniforms:{
     uTime:{value:0},
     uShallow:{value:new THREE.Color(PALETTE.water)},
     uDeep:{value:new THREE.Color(PALETTE.waterDeep)},
+    uSkyZen:{value:new THREE.Color(0x277fb1)},
+    uSkyHor:{value:new THREE.Color(0xa8d5df)},
     uSunDir:{value:new THREE.Vector3(0.4, 0.8, 0.3).normalize()},
     uCamPos:{value:new THREE.Vector3()},
     uNight:{value:0},
+    uCoastMap:{value:emptyCoastMap},
+    uCoastBounds:{value:new THREE.Vector4(-128, -128, 256, 256)},
   },
   vertexShader:`
-    varying vec2 vUv;
     varying float vH;
     varying vec3 vWorldPos;
     varying vec3 vNormal;
     uniform float uTime;
 
-    // Three directional waves plus a broad swell keep the ocean alive at low cost.
-    float wave(vec2 p, float t){
-      return sin(p.x*0.055 + t*0.42) * 0.11
-        + sin(p.y*0.075 - t*0.34) * 0.075
-        + sin((p.x+p.y)*0.115 + t*0.51) * 0.045
-        + sin((p.x-p.y)*0.025 - t*0.18) * 0.055;
+    vec3 gerstner(vec2 p, vec2 direction, float frequency, float amplitude, float speed, float steepness, float t){
+      float phase = dot(direction, p) * frequency + t * speed;
+      float crest = cos(phase) * amplitude * steepness;
+      return vec3(direction * crest, sin(phase) * amplitude);
+    }
+
+    // Broad directional swells deform the surface; the fragment shader adds the fine ripples.
+    vec3 oceanPoint(vec2 p, float t){
+      vec3 q = vec3(p, 0.0);
+      q += gerstner(p, normalize(vec2(1.0, 0.28)), 0.052, 0.14, 0.42, 0.62, t);
+      q += gerstner(p, normalize(vec2(-0.22, 1.0)), 0.078, 0.09, -0.34, 0.54, t);
+      q += gerstner(p, normalize(vec2(0.72, 0.69)), 0.112, 0.055, 0.51, 0.42, t);
+      q += gerstner(p, normalize(vec2(-0.84, 0.36)), 0.026, 0.065, -0.18, 0.48, t);
+      return q;
     }
 
     void main(){
-      vUv = uv;
-      vec3 p = position;
-      float h = wave(p.xy, uTime);
-      p.z += h;
-      vH = h;
+      vec3 p = oceanPoint(position.xy, uTime);
+      vH = p.z;
 
-      // compute normal from finite differences
-      float eps = 0.5;
-      float hx = wave(p.xy + vec2(eps, 0.0), uTime);
-      float hy = wave(p.xy + vec2(0.0, eps), uTime);
-      vec3 tangentX = vec3(eps, 0.0, hx - h);
-      vec3 tangentY = vec3(0.0, eps, hy - h);
-      vNormal = normalize(cross(tangentY, tangentX));
+      // Wave normals come from the same displaced surface and are transformed to world space.
+      float eps = 0.65;
+      vec3 tangentX = oceanPoint(position.xy + vec2(eps, 0.0), uTime) - p;
+      vec3 tangentY = oceanPoint(position.xy + vec2(0.0, eps), uTime) - p;
+      vec3 localNormal = normalize(cross(tangentX, tangentY));
+      vNormal = normalize(mat3(modelMatrix) * localNormal);
 
       vec4 worldPos = modelMatrix * vec4(p, 1.0);
       vWorldPos = worldPos.xyz;
@@ -168,52 +177,80 @@ const waterMat = new THREE.ShaderMaterial({
     }
   `,
   fragmentShader:`
-    varying vec2 vUv;
     varying float vH;
     varying vec3 vWorldPos;
     varying vec3 vNormal;
     uniform vec3 uShallow;
     uniform vec3 uDeep;
+    uniform vec3 uSkyZen;
+    uniform vec3 uSkyHor;
     uniform float uTime;
     uniform vec3 uSunDir;
     uniform vec3 uCamPos;
     uniform float uNight;
+    uniform sampler2D uCoastMap;
+    uniform vec4 uCoastBounds;
 
     void main(){
-      // depth-based color mix
-      float depthFactor = smoothstep(-0.25, 0.3, vH);
-      vec3 col = mix(uDeep, uShallow, depthFactor);
+      vec2 oceanPos = vWorldPos.xz;
+      vec2 coastUv = (vec2(vWorldPos.x, -vWorldPos.z) - uCoastBounds.xy) / uCoastBounds.zw;
+      float coast = texture2D(uCoastMap, coastUv).r;
+
+      // Fine wave slopes keep reflections alive even on the lower geometry tier.
+      float paintWarp = sin(oceanPos.x * 0.027 + oceanPos.y * 0.019)
+        + sin(oceanPos.x * -0.013 + oceanPos.y * 0.041 + uTime * 0.08);
+      float rippleA = oceanPos.x * 0.27 + oceanPos.y * 0.14 + paintWarp * 1.35 + uTime * 0.76;
+      float rippleB = oceanPos.x * -0.19 + oceanPos.y * 0.33 - paintWarp * 0.92 - uTime * 0.58;
+      vec2 detailSlope = vec2(cos(rippleA) * 0.075 - cos(rippleB) * 0.05,
+                              cos(rippleA) * 0.035 + cos(rippleB) * 0.09);
+      vec3 normal = normalize(vNormal + vec3(-detailSlope.x, 0.0, -detailSlope.y));
+
+      // Coast distance and slow subsurface variation suggest shallow and deep water.
+      float seabed = sin(oceanPos.x * 0.018 + oceanPos.y * 0.011)
+        * cos(oceanPos.y * 0.021 - oceanPos.x * 0.008) * 0.5 + 0.5;
+      float shallowMix = clamp(coast * 0.82 + seabed * 0.09 + smoothstep(-0.25, 0.28, vH) * 0.16, 0.0, 1.0);
+      vec3 col = mix(uDeep, uShallow, shallowMix);
 
       // Fresnel — edges brighter (sky reflection)
       vec3 viewDir = normalize(uCamPos - vWorldPos);
-      float fresnel = 1.0 - max(dot(viewDir, vNormal), 0.0);
-      fresnel = pow(fresnel, 3.0) * 0.38;
-      col += fresnel * mix(vec3(0.68, 0.84, 0.94), vec3(0.24, 0.32, 0.52), uNight);
+      float facing = max(dot(viewDir, normal), 0.0);
+      float fresnel = 0.025 + 0.975 * pow(1.0 - facing, 4.2);
+      vec3 reflectedRay = reflect(-viewDir, normal);
+      float reflectedHeight = smoothstep(-0.04, 0.72, reflectedRay.y);
+      vec3 skyReflection = mix(uSkyHor, uSkyZen, reflectedHeight);
+      col = mix(col, skyReflection, 0.09 + fresnel * 0.48);
 
       // sun specular highlight — softened core so bloom reads as a smooth glow, not flicker
       vec3 halfDir = normalize(uSunDir + viewDir);
-      float spec = pow(max(dot(vNormal, halfDir), 0.0), 42.0);
-      col += spec * mix(vec3(1.0, 0.92, 0.72), vec3(0.65, 0.76, 1.0), uNight) * 0.28;
+      float broadSpecular = pow(max(dot(normal, halfDir), 0.0), 46.0);
+      float coreSpecular = pow(max(dot(normal, halfDir), 0.0), 180.0);
+      vec3 sunColour = mix(vec3(1.0, 0.86, 0.62), vec3(0.58, 0.68, 0.92), uNight);
+      col += sunColour * (broadSpecular * 0.34 + coreSpecular * 0.52) * (1.0 - uNight * 0.62);
 
       // foam at wave crests — streaky manga whitecaps
-      float foam = smoothstep(0.12, 0.205, vH);
-      col = mix(col, vec3(0.92, 0.97, 1.0), foam * 0.30);
+      float foamNoise = sin(oceanPos.x * 1.18 - oceanPos.y * 0.72 + uTime * 0.46) * 0.5 + 0.5;
+      float shoreFoam = smoothstep(0.10, 0.82, coast) * (0.52 + foamNoise * 0.48);
+      float crestFoam = smoothstep(0.205, 0.305, vH + foamNoise * 0.025);
+      float foam = clamp(shoreFoam * 0.68 + crestFoam * 0.16, 0.0, 0.78);
+      vec3 foamColour = mix(vec3(0.72, 0.92, 0.93), vec3(0.52, 0.64, 0.78), uNight);
+      col = mix(col, foamColour, foam);
 
       // subtle darkening in troughs
-      col *= 1.0 - smoothstep(0.0, -0.1, vH) * 0.10;
+      col *= 0.91 + smoothstep(-0.18, 0.02, vH) * 0.09;
 
 
 
       // distance fade toward horizon
-      float dist = length(vWorldPos.xz);
-      float horizonFade = smoothstep(80.0, 200.0, dist);
-      col = mix(col, uShallow * 0.85, horizonFade * 0.3);
-
+      float dist = distance(vWorldPos, uCamPos);
+      float horizonFade = smoothstep(175.0, 345.0, dist);
+      col = mix(col, mix(uDeep, uSkyHor, 0.48), horizonFade * 0.72);
+      col *= mix(0.82, 0.68, uNight);
 
       gl_FragColor = vec4(col, 1.0);
     }
   `
 });
+waterMat.name = 'Atlas Ocean';
 const water = new THREE.Mesh(waterGeometries[activeQualityTier], waterMat);
 water.rotation.x = -Math.PI/2;
 water.position.y = -2.5;
@@ -224,7 +261,10 @@ function applySceneQuality(tier){
   activeQualityProfile = qualityPolicy.PROFILES[activeQualityTier];
   renderer.setPixelRatio(Math.min(devicePixelRatio, activeQualityProfile.pixelRatioCap));
   water.geometry = waterGeometries[activeQualityTier];
-  bloomEnabled = activeQualityProfile.bloom && ensureComposer();
+  // The atlas presentation already applies a restrained CSS grade. Running a
+  // full-screen bloom composer there multiplies every map draw call for almost
+  // no visible gain, so bloom is reserved for the interactive HUD mode.
+  bloomEnabled = activeQualityProfile.bloom && !document.body.classList.contains('map-only') && ensureComposer();
   if(bloomPass) bloomPass.enabled = bloomEnabled;
   renderer.setSize(innerWidth, innerHeight, false);
   if(composer){
@@ -246,43 +286,116 @@ document.addEventListener('visibilitychange', () => {
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms:{
-    uZen:{value:new THREE.Color(0x8ecdee)},   // zenith blue
-    uHor:{value:new THREE.Color(0xf2e9d4)},   // warm horizon
-    uWarm:{value:0},                          // dusk/dawn orange band 0..1
+    uZen:{value:new THREE.Color(0x287fb5)},
+    uMid:{value:new THREE.Color(0x68acd0)},
+    uHor:{value:new THREE.Color(0xc5e3e8)},
+    uWarm:{value:0},
     uSunDir:{value:new THREE.Vector3(0.4,0.5,0.3).normalize()},
-    uSunI:{value:1},                          // sun visibility (day)
+    uSunI:{value:1},
+    uNight:{value:0},
+    uTime:{value:0},
+    uCloudCover:{value:0.54},
   },
   vertexShader:`
     varying vec3 vDir;
     void main(){
-      vDir = position;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      vDir = normalize(position);
+      vec4 clip = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      gl_Position = clip.xyww;
     }
   `,
   fragmentShader:`
     varying vec3 vDir;
-    uniform vec3 uZen; uniform vec3 uHor;
-    uniform float uWarm; uniform vec3 uSunDir; uniform float uSunI;
+    uniform vec3 uZen;
+    uniform vec3 uMid;
+    uniform vec3 uHor;
+    uniform float uWarm;
+    uniform vec3 uSunDir;
+    uniform float uSunI;
+    uniform float uNight;
+    uniform float uTime;
+    uniform float uCloudCover;
+
+    float hash21(vec2 p){
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float noise2(vec2 p){
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                 mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0)), f.x), f.y);
+    }
+
+    float fbm(vec2 p){
+      float value = 0.0;
+      float amplitude = 0.5;
+      for(int i = 0; i < 4; i++){
+        value += noise2(p) * amplitude;
+        p = mat2(1.62, 1.18, -1.18, 1.62) * p + 7.13;
+        amplitude *= 0.5;
+      }
+      return value;
+    }
+
     void main(){
       vec3 d = normalize(vDir);
       float h = max(d.y, 0.0);
-      vec3 col = mix(uHor, uZen, pow(h, 0.72));
-      // warm dusk/dawn band hugging the horizon
-      col = mix(col, vec3(1.0, 0.58, 0.32), uWarm * pow(1.0 - h, 3.5) * 0.6);
-      // sun disc + halo baked in the dome
+      float lowerAtmosphere = smoothstep(0.0, 0.42, h);
+      vec3 col = mix(uHor, uMid, pow(lowerAtmosphere, 0.72));
+      col = mix(col, uZen, smoothstep(0.34, 0.94, h));
+
+      // Dense aerial haze softens the geometric horizon without flattening the zenith.
+      float horizonHaze = exp(-h * 11.0);
+      col = mix(col, uHor * 1.06, horizonHaze * 0.44);
+
+      // The dusk band is strongest around the sun instead of tinting the full dome.
+      float sunAzimuth = dot(normalize(d.xz + vec2(0.0001)), normalize(uSunDir.xz));
+      float duskBand = pow(1.0 - h, 4.2) * smoothstep(-0.25, 0.88, sunAzimuth) * uWarm;
+      col = mix(col, vec3(1.0, 0.43, 0.19), duskBand * 0.72);
+
+      // Wind-driven multi-scale cloud field projected continuously over the hemisphere.
+      vec2 cloudP = vec2(dot(d, vec3(4.8, 1.15, 2.35)), dot(d, vec3(-2.6, 0.85, 4.35)));
+      cloudP += vec2(uTime * 0.010, uTime * 0.0035);
+      float cloudField = fbm(cloudP * 1.45) * 0.76 + fbm(cloudP * 3.15 + 9.4) * 0.24;
+      float cloud = smoothstep(0.76 - uCloudCover * 0.38, 0.82 - uCloudCover * 0.18, cloudField);
+      cloud *= smoothstep(-0.01, 0.12, d.y) * (1.0 - horizonHaze * 0.34);
+      float cloudLight = 0.68 + max(dot(d, uSunDir), 0.0) * 0.32;
+      vec3 cloudDay = mix(vec3(0.58, 0.68, 0.74), vec3(1.0, 0.98, 0.93), cloudLight);
+      vec3 cloudNight = mix(vec3(0.035, 0.055, 0.09), vec3(0.20, 0.25, 0.34), cloudLight);
+      vec3 cloudColour = mix(cloudDay, cloudNight, uNight);
+      col = mix(col, cloudColour, cloud * mix(0.70, 0.48, uNight));
+
+      // Physically small sun disc with a broad atmospheric halo.
       float s = max(dot(d, uSunDir), 0.0);
-      col += vec3(1.0, 0.95, 0.8) * pow(s, 900.0) * 1.2 * uSunI;
-      col += vec3(1.0, 0.85, 0.6) * pow(s, 24.0) * 0.16 * uSunI;
+      float sunDisc = smoothstep(0.99972, 0.99991, s);
+      float sunHalo = pow(s, 32.0);
+      col += vec3(1.0, 0.91, 0.70) * sunDisc * 1.35 * uSunI;
+      col += vec3(1.0, 0.62, 0.32) * sunHalo * (0.13 + uWarm * 0.22) * uSunI;
+
       gl_FragColor = vec4(col, 1.0);
     }
   `
 });
+skyMat.name = 'Atmospheric Sky';
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(470, 32, 18), skyMat);
 skyDome.frustumCulled = false;
+skyDome.renderOrder = -1000;
 scene.add(skyDome);
 // day/night sky palettes (lerped in tickDayNight by nightLevel)
-const SKY_DAY  = {zen:new THREE.Color(0x8ecdee), hor:new THREE.Color(0xf2e9d4)};
-const SKY_NGT  = {zen:new THREE.Color(0x131c33), hor:new THREE.Color(0x32405e)};
+const SKY_DAY = {
+  zen:new THREE.Color(0x287fb5),
+  mid:new THREE.Color(0x68acd0),
+  hor:new THREE.Color(0xc5e3e8),
+};
+const SKY_NGT = {
+  zen:new THREE.Color(0x01040c),
+  mid:new THREE.Color(0x071326),
+  hor:new THREE.Color(0x182a3d),
+};
 
 
 /* ---------- ambient atmosphere: drifting clouds + sakura petals ---------- */
@@ -428,12 +541,14 @@ if(persistentAtmosphereEnabled) scene.add(birdInst);
 
 /* ---------- lore: moon, Amegakure rain, leaf-shunshin burst ---------- */
 // giant moon (Ōtsutsuki / Tsukuyomi nod) high in the sky + soft halo
-const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 24),
-  new THREE.MeshStandardMaterial({color:0xf6f2e2, emissive:0xeae4cc, emissiveIntensity:0.5, roughness:1}));
-moon.position.set(130, 96, -178);
+const SKY_MOON_DIR = new THREE.Vector3(0.52, 0.42, -0.74).normalize();
+const moon = new THREE.Mesh(new THREE.SphereGeometry(7, 32, 24),
+  new THREE.MeshStandardMaterial({color:0xf6f2e2, emissive:0xeae4cc, emissiveIntensity:0.58,
+    roughness:1, transparent:true, opacity:0, depthWrite:false}));
+moon.position.copy(SKY_MOON_DIR).multiplyScalar(350);
 scene.add(moon);
-const moonHalo = new THREE.Mesh(new THREE.PlaneGeometry(62,62),
-  new THREE.MeshBasicMaterial({map:_softTex, color:0xfff8e0, transparent:true, opacity:0.22, depthWrite:false, blending:THREE.AdditiveBlending}));
+const moonHalo = new THREE.Mesh(new THREE.PlaneGeometry(46,46),
+  new THREE.MeshBasicMaterial({map:_softTex, color:0xfff8e0, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending}));
 moonHalo.position.copy(moon.position);
 scene.add(moonHalo);
 
@@ -523,7 +638,7 @@ const BIJUU = [
   {x:-36, z:-14, c:0xc0392b, o:[2.2,1],  k:'ape',    m2:0x3aa05a, nm:'Son Gokū', ja:'四尾・孫悟空', jin:'Rōshi',    vil:'Iwagakure', nat:'Lave'}, // 4 · Iwa
   {x:-36, z:-14, c:0xeceae0, o:[-2.2,-1],k:'horse',  m2:0xc0392b, nm:'Kokuō',    ja:'五尾・穆王', jin:'Han',        vil:'Iwagakure', nat:'Vapeur'},  // 5 · Iwa
   {x:42,  z:7,   c:0x9a6ad9, o:[-2.2,-1],k:'slug',                nm:'Saiken',   ja:'六尾・犀犬', jin:'Utakata',    vil:'Kirigakure', nat:'Acide'},  // 6 · Kiri
-  {x:-15, z:-8,  c:0x4caf50, o:[0,0],    k:'beetle',              nm:'Chōmei',   ja:'七尾・重明', jin:'Fū',         vil:'Takigakure', nat:'Écailles aveuglantes'},  // 7 · Taki
+  {x:-15, z:8,   c:0x4caf50, o:[0,0],    k:'beetle',              nm:'Chōmei',   ja:'七尾・重明', jin:'Fū',         vil:'Takigakure', nat:'Écailles aveuglantes'},  // 7 · Taki
   {x:35,  z:-19, c:0x7a3a9a, o:[-2.2,-1],k:'ox',                  nm:'Gyūki',    ja:'八尾・牛鬼', jin:'Killer Bee', vil:'Kumogakure', nat:'Encre / tentacules'},  // 8 · Kumo
   {x:-3,  z:-5,  c:0xff7a1a, o:[0,0],    k:'fox',    m2:0xfff0d0, nm:'Kurama',   ja:'九尾・九喇嘛', jin:'Naruto Uzumaki', vil:'Konohagakure', nat:'Chakra colossal'}, // 9 · Konoha
 ];
@@ -923,12 +1038,12 @@ canvas.addEventListener('pointermove', e=>{
   _bijuuHoverNdc.x = ((e.clientX-r.left)/r.width)*2 - 1;
   _bijuuHoverNdc.y = -((e.clientY-r.top)/r.height)*2 + 1;
   _bijuuHoverRay.setFromCamera(_bijuuHoverNdc, camera);
-  const hits = _bijuuHoverRay.intersectObjects(_bijuu.map(b=>b.m), true);
+  const hits = _bijuuHoverRay.intersectObjects(_bijuu.flatMap(b=>[b.m,b.overviewProxy].filter(Boolean)), true);
   if(hits.length){
     document.body.style.cursor = 'pointer';
     let o = hits[0].object;
-    while(o && !_bijuu.some(b=>b.m===o)) o = o.parent;
-    const hit = _bijuu.find(b=>b.m===o);
+    while(o && !_bijuu.some(b=>b.m===o||b.overviewProxy===o)) o = o.parent;
+    const hit = _bijuu.find(b=>b.m===o||b.overviewProxy===o);
     _bijuu.forEach(b=> b.hoverTarget = (b===hit) ? 1.18 : 1);
   } else {
     document.body.style.cursor = '';

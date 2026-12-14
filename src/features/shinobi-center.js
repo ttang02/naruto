@@ -8,6 +8,7 @@
   const status = document.getElementById('shinobi-center-status');
   const tabs = Array.from(document.querySelectorAll('[data-center-tab]'));
   const panels = Array.from(document.querySelectorAll('[data-center-panel]'));
+  const centerParams = new URLSearchParams(global.location.search);
   const iconPaths = {
     route: '<path d="M5 18c2.5-7 5-7 7-3s4 3 7-8M6 7h.01M18 18h.01"/>',
     map: '<path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/>',
@@ -25,7 +26,7 @@
   let previousControlsEnabled = true;
   let activeView = 'explorer';
 
-  if (!center || !trigger || !closeButton || !scrim) return;
+  if (!center || !trigger || !closeButton || !scrim || !centerParams.has('center')) return;
 
   function getRegistry() {
     return global.shinobiActionRegistry || null;

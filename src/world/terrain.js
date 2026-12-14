@@ -8,7 +8,7 @@
   const pad=0.5;
   mnX-=pad; mxX+=pad; mnY-=pad; mxY+=pad;
   const w=mxX-mnX, h=mxY-mnY;
-  const res=(w<16 && h<16)?0.55:1.05; // finer mesh → smoother rounded coastlines
+  const res=(w<16 && h<16)?0.38:0.58; // dense edge sampling keeps the atlas coastlines smooth
   const segsX=Math.max(4,Math.ceil(w/res));
   const segsY=Math.max(4,Math.ceil(h/res));
 
@@ -61,7 +61,10 @@
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({
-    vertexColors:true, roughness:0.95, metalness:0.0,
+    vertexColors:true, roughness:0.92, metalness:0.0,
+    map:atlasLandTexture,
+    bumpMap:atlasBumpTexture,
+    bumpScale:0.16,
     flatShading:false, side:THREE.DoubleSide,
   });
   const m = new THREE.Mesh(geo, mat);
@@ -73,7 +76,7 @@
 }
 
 // shore halo: slightly larger flat ring
-function makeShore(pts, padding=1.0){
+function makeShore(pts, padding=1.0, opts={}){
   const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length;
   const cy = pts.reduce((s,p)=>s+p[1],0)/pts.length;
   const exp = pts.map(p=>{
@@ -84,10 +87,74 @@ function makeShore(pts, padding=1.0){
   const shape = new THREE.Shape(exp.map(p=>new THREE.Vector2(p[0],p[1])));
   const geo = new THREE.ShapeGeometry(shape);
   geo.rotateX(-Math.PI/2);
-  const mat = new THREE.MeshBasicMaterial({color:0xd8ca96, transparent:true, opacity:0.55});
+  const mat = new THREE.MeshBasicMaterial({
+    color:opts.color ?? PALETTE.shore,
+    transparent:true,
+    opacity:opts.opacity ?? 0.18,
+    depthWrite:false,
+    blending:opts.blending ?? THREE.NormalBlending,
+  });
   const m = new THREE.Mesh(geo, mat);
-  m.position.y = -0.05;
+  m.position.y = opts.y ?? -0.24;
+  m.renderOrder = -2;
   return m;
+}
+
+// Reusable painterly grain for all land materials. It adds illustrated
+// micro-relief without external assets or extra draw calls.
+const atlasLandTexture = (()=>{
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 384;
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(canvas.width,canvas.height);
+  for(let y=0;y<canvas.height;y++){
+    for(let x=0;x<canvas.width;x++){
+      const i=(y*canvas.width+x)*4;
+      const hash=Math.sin(x*12.9898+y*78.233)*43758.5453;
+      const grain=(hash-Math.floor(hash))*2-1;
+      const broad=Math.sin(x*0.075)*Math.cos(y*0.061)+Math.sin((x+y)*0.024)*0.7;
+      const v=Math.max(172,Math.min(248,220+grain*14+broad*9));
+      image.data[i]=v; image.data[i+1]=v; image.data[i+2]=Math.min(255,v+3); image.data[i+3]=255;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  ctx.globalAlpha=0.1;
+  ctx.strokeStyle='#4b4437';
+  ctx.lineWidth=1;
+  for(let row=0;row<20;row++){
+    ctx.beginPath();
+    for(let x=0;x<=384;x+=8){
+      const y=row*21+Math.sin(x*0.035+row)*6+Math.sin(x*0.09-row)*2;
+      if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(2.4,2.4);
+  texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return texture;
+})();
+const atlasBumpTexture=atlasLandTexture.clone();
+atlasBumpTexture.colorSpace=THREE.NoColorSpace;
+atlasBumpTexture.needsUpdate=true;
+
+function makeCoastline(pts, opts={}){
+  const points=pts.map(([x,y])=>new THREE.Vector3(x,opts.y ?? -0.08,-y));
+  const curve=new THREE.CatmullRomCurve3(points,true,'centripetal',0.45);
+  const segments=Math.max(48,Math.min(320,pts.length*2));
+  const geometry=new THREE.TubeGeometry(curve,segments,opts.radius ?? 0.12,6,true);
+  const material=new THREE.MeshBasicMaterial({
+    color:opts.color ?? PALETTE.shore,
+    transparent:true,
+    opacity:opts.opacity ?? 0.42,
+    depthWrite:false,
+    blending:opts.blending ?? THREE.NormalBlending,
+  });
+  const line=new THREE.Mesh(geometry,material);
+  line.renderOrder=-1;
+  return line;
 }
 
 // circular ground disc clipped to a coastline — points on water are pulled back
@@ -113,25 +180,155 @@ function makeLandDisc(cx, cz, r, poly, material, segs=72){
   return m;
 }
 
+const shoreGroup = new THREE.Group();
+shoreGroup.name = 'Atlas coastline glow';
+scene.add(shoreGroup);
+
 const landGroup = new THREE.Group();
+landGroup.name = 'Atlas landmasses';
 scene.add(landGroup);
 
-// Main continent — Voronoi territory colors
-landGroup.add(makeLand(POLY_MAIN));
+const ATLAS_LAND_SPECS = [
+  {poly:POLY_MAIN},
+  {poly:POLY_KUMO, color:0x4a7a55},
+  {poly:POLY_MIZU, color:0x5a9a7a},
+  {poly:POLY_S_ISLAND, color:0x88a868},
+  ...POLY_KIRI_ISLANDS.map(poly=>({poly, color:0x5a9a7a})),
+  {poly:POLY_GLACIER_W, color:0xc8e1df},
+  {poly:POLY_GLACIER_E, color:0xd4e9e6},
+  {poly:POLY_WATER_SPINE, color:0x3e704c},
+  {poly:POLY_BAMBOO_EAST, color:0x6f963f},
+  {poly:POLY_TEA_PENINSULA, color:0x6f8145},
+  {poly:POLY_FROST_FANG, color:0x526744},
+  {poly:POLY_SEA_COUNTRY, color:0x7d9850},
+  {poly:POLY_MOON_COUNTRY, color:0x75894a},
+  ...POLY_ATLAS_ISLANDS.map((poly,index)=>({poly, color:index < 8 ? 0x5d804c : 0x789451})),
+];
 
-// Lightning country — dark green
-landGroup.add(makeLand(POLY_KUMO, {fixedColor:0x4a7a55}));
+// Precompute a small coast-distance texture once. The ocean shader then needs only
+// one lookup per pixel to place shallow water and breaking foam around every island.
+function buildAtlasCoastDistanceMap(specs){
+  const size = 256;
+  const worldMin = -128;
+  const worldSpan = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d', {willReadFrequently:true});
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#fff';
 
-// Water country — teal
-landGroup.add(makeLand(POLY_MIZU, {fixedColor:0x5a9a7a}));
+  for(const {poly} of specs){
+    ctx.beginPath();
+    for(let i=0;i<poly.length;i++){
+      const px = ((poly[i][0] - worldMin) / worldSpan) * size;
+      const py = size - ((poly[i][1] - worldMin) / worldSpan) * size;
+      if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
 
-// Wave island
-landGroup.add(makeLand(POLY_S_ISLAND, {fixedColor:0x88a868}));
+  const image = ctx.getImageData(0, 0, size, size);
+  const count = size * size;
+  const distance = new Float32Array(count);
+  const diagonal = Math.SQRT2;
+  for(let i=0;i<count;i++) distance[i] = image.data[i*4] > 127 ? 0 : 1e6;
 
-// Kiri archipelago
-POLY_KIRI_ISLANDS.forEach(p=>{
-  landGroup.add(makeLand(p, {fixedColor:0x5a9a7a}));
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      const i=y*size+x;
+      let d=distance[i];
+      if(x>0) d=Math.min(d,distance[i-1]+1);
+      if(y>0) d=Math.min(d,distance[i-size]+1);
+      if(x>0&&y>0) d=Math.min(d,distance[i-size-1]+diagonal);
+      if(x<size-1&&y>0) d=Math.min(d,distance[i-size+1]+diagonal);
+      distance[i]=d;
+    }
+  }
+  for(let y=size-1;y>=0;y--){
+    for(let x=size-1;x>=0;x--){
+      const i=y*size+x;
+      let d=distance[i];
+      if(x<size-1) d=Math.min(d,distance[i+1]+1);
+      if(y<size-1) d=Math.min(d,distance[i+size]+1);
+      if(x<size-1&&y<size-1) d=Math.min(d,distance[i+size+1]+diagonal);
+      if(x>0&&y<size-1) d=Math.min(d,distance[i+size-1]+diagonal);
+      distance[i]=d;
+    }
+  }
+
+  const coastWidth = 4.2;
+  for(let i=0;i<count;i++){
+    const land = image.data[i*4] > 127;
+    const coast = land ? 1 : Math.max(0, 1 - distance[i] / coastWidth);
+    const value = Math.round(coast * 255);
+    image.data[i*4]=value;
+    image.data[i*4+1]=value;
+    image.data[i*4+2]=value;
+    image.data[i*4+3]=255;
+  }
+  ctx.putImageData(image,0,0);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+const atlasCoastDistanceMap = buildAtlasCoastDistanceMap(ATLAS_LAND_SPECS);
+waterMat.uniforms.uCoastMap.value = atlasCoastDistanceMap;
+
+ATLAS_LAND_SPECS.forEach(({poly,color})=>{
+  // Cartographic coast: a restrained pigment wash, a dark ink contour and a
+  // narrow broken-water highlight. Normal blending prevents the former neon
+  // line from clipping to white when islands overlap in the atlas view.
+  shoreGroup.add(makeShore(poly,0.95,{opacity:0.055,y:-0.42,color:0x1f7774}));
+  shoreGroup.add(makeCoastline(poly,{radius:0.13,opacity:0.76,y:-0.01,color:0x123d3e}));
+  shoreGroup.add(makeCoastline(poly,{radius:0.042,opacity:0.58,y:0.025,color:0x72c5bb}));
+  landGroup.add(makeLand(poly, color ? {fixedColor:color} : {}));
 });
+
+function makeAtlasSurfStrokes(specs){
+  const transforms=[];
+  specs.forEach(({poly},polyIndex)=>{
+    const cx=poly.reduce((sum,p)=>sum+p[0],0)/poly.length;
+    const cy=poly.reduce((sum,p)=>sum+p[1],0)/poly.length;
+    const step=Math.max(2,Math.floor(poly.length/14));
+    for(let i=polyIndex%step;i<poly.length;i+=step){
+      const p=poly[i],next=poly[(i+1)%poly.length];
+      const dx=next[0]-p[0],dz=-(next[1]-p[1]);
+      const tangentLength=Math.hypot(dx,dz)||1;
+      const ox=p[0]-cx,oy=p[1]-cy,outLength=Math.hypot(ox,oy)||1;
+      transforms.push({
+        x:p[0]+ox/outLength*0.2,
+        z:-p[1]-oy/outLength*0.2,
+        rotation:-Math.atan2(dz,dx),
+        length:0.42+Math.min(0.9,tangentLength*0.52),
+        width:0.65+(polyIndex%4)*0.08,
+      });
+    }
+  });
+  const material=new THREE.MeshBasicMaterial({
+    color:0x9bd3c8,transparent:true,opacity:0.36,depthWrite:false,
+    blending:THREE.NormalBlending,toneMapped:true,
+  });
+  const strokes=new THREE.InstancedMesh(new THREE.BoxGeometry(1,0.018,0.055),material,transforms.length);
+  const dummy=new THREE.Object3D();
+  transforms.forEach((item,index)=>{
+    dummy.position.set(item.x,0.045,item.z);
+    dummy.rotation.set(0,item.rotation,0);
+    dummy.scale.set(item.length,1,item.width);
+    dummy.updateMatrix(); strokes.setMatrixAt(index,dummy.matrix);
+  });
+  strokes.instanceMatrix.needsUpdate=true;
+  strokes.name='Instanced painterly surf breaks';
+  strokes.renderOrder=0; return strokes;
+}
+shoreGroup.add(makeAtlasSurfStrokes(ATLAS_LAND_SPECS));
 
 // --- terrain relief (hills, plains, mountains) ---
 
@@ -175,6 +372,13 @@ const HEIGHT_HOTSPOTS = [
   {x:-28, z:15,  r:10, h:0.5},   // Wind dunes (low)
   {x:50,  z:-15, r:8,  h:1.5},   // Water peninsula
   {x:10,  z:29,  r:5,  h:0.9},   // Wave island — central hill (vz=+29 ≈ poly y -29)
+  {x:-21, z:-41, r:15, h:3.7},   // Western glacier crown
+  {x:20,  z:-41, r:15, h:4.0},   // Eastern glacier crown
+  {x:20,  z:0,   r:8,  h:2.0},   // Central water spine
+  {x:77,  z:-10, r:18, h:2.6},   // Eastern bamboo highlands
+  {x:-7,  z:43,  r:10, h:1.9},   // Tea peninsula ridge
+  {x:32,  z:42,  r:11, h:3.0},   // Frost Fang range
+  {x:9,   z:57,  r:9,  h:1.6},   // Sea country highlands
 ];
 
 // village clearings — flatten terrain to a plateau so each hidden village sits
@@ -269,7 +473,7 @@ const mistGeo = new THREE.PlaneGeometry(20, 12);
 mistGeo.rotateX(-Math.PI/2);
 const mistMat = new THREE.ShaderMaterial({
   transparent:true, depthWrite:false,
-  uniforms:{uTime:{value:0}, uOpacity:{value:0.2}},
+  uniforms:{uTime:{value:0}, uOpacity:{value:0.12}},
   vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
   fragmentShader:`
     uniform float uTime, uOpacity;
@@ -300,33 +504,485 @@ function pip(x, y, poly){
   }
   return inside;
 }
-const ALL_LANDS = [POLY_MAIN, POLY_KUMO, POLY_MIZU];
+const ALL_LANDS = ATLAS_LAND_SPECS.map(({poly})=>poly);
 function onLand(x, y){
   return ALL_LANDS.some(p => pip(x, y, p));
 }
 
-// forest clusters — instanced low-poly conifers
-function forestCluster(cx, cy, n, spread, color=0x4a6b3d){
-  const geo = new THREE.ConeGeometry(0.42, 1.0, 5);
-  const mat = new THREE.MeshStandardMaterial({color, roughness:0.92, flatShading:true});
-  const inst = new THREE.InstancedMesh(geo, mat, n);
-  const d = new THREE.Object3D();
-  let k = 0, guard = 0;
-  while(k < n && guard < n*6){
-    guard++;
-    const x = cx + (Math.random()-0.5)*spread*2;
-    const y = cy + (Math.random()-0.5)*spread*1.4;
-    if(!onLand(x, y)) continue;
-    const s = 0.7 + Math.random()*0.9;
-    d.position.set(x, 1.2 + s*0.5, -y);
-    d.rotation.y = Math.random()*Math.PI*2;
-    d.scale.setScalar(s);
-    d.updateMatrix();
-    inst.setMatrixAt(k++, d.matrix);
+// Biome-specific tree silhouettes are fused into one coloured geometry, so a
+// forest remains one instanced draw call while trunks and crowns stay readable.
+const ATLAS_TREE_MATERIAL=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
+ATLAS_TREE_MATERIAL.name='Shared atlas forest pigment';
+
+function makeAtlasTreeGeometry(style,foliageColor){
+  const positions=[],colors=[];
+  const trunk=new THREE.Color(0x4b3829);
+  const leaf=new THREE.Color(foliageColor);
+  const shade=leaf.clone().multiplyScalar(0.66);
+  const light=leaf.clone().lerp(new THREE.Color(0xb9b27a),0.16);
+  const addTriangle=(a,b,c,color)=>{
+    positions.push(...a,...b,...c);
+    for(let i=0;i<3;i++) colors.push(color.r,color.g,color.b);
+  };
+  const addPrism=(x,z,radius,height,sides=5)=>{
+    for(let i=0;i<sides;i++){
+      const a=(i/sides)*Math.PI*2,b=((i+1)/sides)*Math.PI*2;
+      const p0=[x+Math.cos(a)*radius,0,z+Math.sin(a)*radius];
+      const p1=[x+Math.cos(b)*radius,0,z+Math.sin(b)*radius];
+      const t0=[p0[0],height,p0[2]],t1=[p1[0],height,p1[2]];
+      addTriangle(p0,p1,t1,trunk); addTriangle(p0,t1,t0,trunk);
+      addTriangle([x,height,z],t0,t1,trunk);
+    }
+  };
+  const addCrown=(x,z,rings,sides=7)=>{
+    for(let ring=0;ring<rings.length-1;ring++){
+      const [y0,r0]=rings[ring],[y1,r1]=rings[ring+1];
+      const pigment=ring%2?light:shade;
+      for(let i=0;i<sides;i++){
+        const a=(i/sides)*Math.PI*2,b=((i+1)/sides)*Math.PI*2;
+        const p0=[x+Math.cos(a)*r0,y0,z+Math.sin(a)*r0];
+        const p1=[x+Math.cos(b)*r0,y0,z+Math.sin(b)*r0];
+        const t0=[x+Math.cos(a)*r1,y1,z+Math.sin(a)*r1];
+        const t1=[x+Math.cos(b)*r1,y1,z+Math.sin(b)*r1];
+        addTriangle(p0,p1,t1,pigment); addTriangle(p0,t1,t0,pigment);
+      }
+    }
+  };
+  const addConeTier=(baseY,topY,radius,sides,pigment)=>{
+    for(let i=0;i<sides;i++){
+      const a=(i/sides)*Math.PI*2,b=((i+1)/sides)*Math.PI*2;
+      addTriangle([Math.cos(a)*radius,baseY,Math.sin(a)*radius],[Math.cos(b)*radius,baseY,Math.sin(b)*radius],[0,topY,0],pigment);
+    }
+  };
+
+  if(style==='pine'){
+    addPrism(0,0,0.065,0.62,5);
+    addConeTier(0.34,0.98,0.43,6,shade);
+    addConeTier(0.58,1.28,0.34,6,leaf);
+    addConeTier(0.82,1.56,0.25,6,light);
+  }else if(style==='cypress'){
+    addPrism(0,0,0.055,0.68,5);
+    addCrown(0,0,[[0.34,0.12],[0.62,0.32],[1.18,0.27],[1.58,0.035]],7);
+    addCrown(-0.14,0.04,[[0.48,0.05],[0.72,0.19],[1.08,0.13],[1.3,0.02]],6);
+  }else if(style==='bamboo'){
+    for(const [x,z,h] of [[0,0,1.32],[-0.14,0.08,1.12],[0.15,0.04,1.2]]){
+      addPrism(x,z,0.035,h,6);
+      addCrown(x,z,[[h*0.68,0.04],[h*0.82,0.2],[h,0.13],[h+0.13,0.015]],6);
+    }
+  }else{
+    addPrism(0,0,0.075,0.72,5);
+    addCrown(0,0,[[0.5,0.18],[0.7,0.5],[1.02,0.56],[1.36,0.08]],8);
+    addCrown(-0.25,0.02,[[0.54,0.08],[0.72,0.32],[0.96,0.35],[1.15,0.04]],7);
+    addCrown(0.24,0.06,[[0.58,0.07],[0.77,0.3],[1.01,0.32],[1.2,0.04]],7);
   }
-  inst.count = k;
-  inst.instanceMatrix.needsUpdate = true;
-  return inst;
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals(); geometry.computeBoundingSphere();
+  geometry.name=`Atlas ${style} tree silhouette`;
+  return geometry;
+}
+
+function forestCluster(cx, cy, n, spread, color=0x4a6b3d, scaleBoost=1, style='broadleaf'){
+  const geometry=makeAtlasTreeGeometry(style,color);
+  const forest=new THREE.InstancedMesh(geometry,ATLAS_TREE_MATERIAL,n);
+  const dummy=new THREE.Object3D();
+  let state=(Math.imul(Math.round((cx+160)*100),73856093)^Math.imul(Math.round((cy+160)*100),19349663)^n)>>>0;
+  const random=()=>{ state=(Math.imul(state,1664525)+1013904223)>>>0; return state/4294967296; };
+  let count=0,guard=0;
+  while(count<n&&guard<n*8){
+    guard++;
+    const x=cx+(random()-0.5)*spread*2;
+    const y=cy+(random()-0.5)*spread*1.4;
+    if(!onLand(x,y)) continue;
+    const scale=(0.56+random()*0.68)*scaleBoost;
+    dummy.position.set(x,1.2,-y);
+    dummy.rotation.set(0,random()*Math.PI*2,0);
+    dummy.scale.set(scale*(0.9+random()*0.16),scale,scale*(0.9+random()*0.16));
+    dummy.updateMatrix(); forest.setMatrixAt(count++,dummy.matrix);
+  }
+  forest.count=count; forest.instanceMatrix.needsUpdate=true;
+  forest.name=`Atlas ${style} forest cluster`; forest.castShadow=n<=45; forest.receiveShadow=true;
+  forest.userData.forestStyle=style;
+  return forest;
+}
+
+// Illustrated cartography details: rivers and roads read clearly from the
+// overview without competing with the village models.
+const ATLAS_RIVER_MATERIAL=new THREE.MeshStandardMaterial({
+  vertexColors:true,roughness:0.78,metalness:0,side:THREE.DoubleSide,
+  polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+});
+ATLAS_RIVER_MATERIAL.name='Pigment river and bank material';
+
+function makeAtlasRiver(points,opts={}){
+  const height=opts.height??1.78;
+  const baseWidth=opts.width??0.42;
+  const curve=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,height,-y)),false,'centripetal',0.45);
+  const segments=Math.max(48,points.length*18);
+  const columns=[-0.64,-0.48,0,0.48,0.64];
+  const positions=new Float32Array((segments+1)*columns.length*3);
+  const colors=new Float32Array((segments+1)*columns.length*3);
+  const indices=[];
+  const bankColor=new THREE.Color(opts.bankColor??0x686f5a);
+  const edgeColor=new THREE.Color(opts.edgeColor??0x3d7475);
+  const deepColor=new THREE.Color(opts.deepColor??0x326a70);
+  const glintColor=new THREE.Color(opts.glintColor??0x79a9a5);
+  const point=new THREE.Vector3(),tangent=new THREE.Vector3(),side=new THREE.Vector3(),pigment=new THREE.Color();
+  for(let i=0;i<=segments;i++){
+    const t=i/segments;
+    curve.getPoint(t,point); curve.getTangent(t,tangent);
+    side.set(-tangent.z,0,tangent.x).normalize();
+    const width=baseWidth*(0.76+t*0.5)*(1+Math.sin(t*17+points.length)*0.045);
+    columns.forEach((column,columnIndex)=>{
+      const index=(i*columns.length+columnIndex)*3;
+      positions[index]=point.x+side.x*column*width;
+      positions[index+1]=point.y+(columnIndex===2?0.025:columnIndex===0||columnIndex===4?-0.012:0.008);
+      positions[index+2]=point.z+side.z*column*width;
+      if(columnIndex===0||columnIndex===4) pigment.copy(bankColor);
+      else if(columnIndex===1||columnIndex===3) pigment.copy(edgeColor);
+      else pigment.copy(deepColor).lerp(glintColor,0.42+Math.sin(t*29)*0.12);
+      colors[index]=pigment.r; colors[index+1]=pigment.g; colors[index+2]=pigment.b;
+    });
+    if(i<segments){
+      const a=i*columns.length,b=(i+1)*columns.length;
+      for(let strip=0;strip<columns.length-1;strip++) indices.push(a+strip,b+strip,a+strip+1,b+strip,b+strip+1,a+strip+1);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.setIndex(indices); geometry.computeVertexNormals(); geometry.computeBoundingSphere();
+  const river=new THREE.Mesh(geometry,ATLAS_RIVER_MATERIAL);
+  river.name='Painterly continental river'; river.receiveShadow=true; river.renderOrder=1;
+  river.userData.curve=curve; river.userData.width=baseWidth; river.userData.height=height;
+  return river;
+}
+
+function makeRiverSandbars(rivers){
+  const transforms=[];
+  rivers.forEach((river,riverIndex)=>{
+    const {curve,width,height}=river.userData;
+    const count=Math.max(1,Math.floor(curve.getLength()/14));
+    for(let i=1;i<=count;i++){
+      if((i+riverIndex)%3===0) continue;
+      const t=i/(count+1);
+      const point=curve.getPointAt(t),tangent=curve.getTangentAt(t);
+      transforms.push({point,tangent,width:width*(0.65+t*0.35),height,variant:(i*5+riverIndex*3)%5});
+    }
+  });
+  const material=new THREE.MeshStandardMaterial({color:0xb6a476,roughness:1,flatShading:true});
+  material.name='River sandbar sediment';
+  const sandbars=new THREE.InstancedMesh(new THREE.CircleGeometry(0.24,12),material,transforms.length);
+  const dummy=new THREE.Object3D();
+  transforms.forEach((item,index)=>{
+    dummy.position.copy(item.point); dummy.position.y=item.height+0.035;
+    dummy.rotation.set(-Math.PI/2,0,-Math.atan2(item.tangent.z,item.tangent.x));
+    dummy.scale.set(item.width*(0.9+item.variant*0.08),0.26+item.variant*0.035,1);
+    dummy.updateMatrix(); sandbars.setMatrixAt(index,dummy.matrix);
+  });
+  sandbars.instanceMatrix.needsUpdate=true;
+  sandbars.name='Instanced river sandbars'; sandbars.receiveShadow=true; sandbars.renderOrder=2;
+  return sandbars;
+}
+
+function makeAtlasRoad(points,opts={}){
+  const height=opts.height??1.88;
+  const width=opts.width??0.34;
+  const curve=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,height,-y)));
+  const segments=Math.max(36,points.length*18);
+  const positions=new Float32Array((segments+1)*9);
+  const colors=new Float32Array((segments+1)*9);
+  const indices=[];
+  const centerColor=new THREE.Color(opts.color??0xb9945d);
+  const edgeColor=new THREE.Color(opts.edgeColor??0x765735);
+  const point=new THREE.Vector3(),tangent=new THREE.Vector3(),side=new THREE.Vector3();
+  for(let i=0;i<=segments;i++){
+    const t=i/segments;
+    curve.getPoint(t,point); curve.getTangent(t,tangent);
+    side.set(-tangent.z,0,tangent.x).normalize();
+    for(let column=0;column<3;column++){
+      const offset=(column-1)*width*0.5;
+      const index=(i*3+column)*3;
+      positions[index]=point.x+side.x*offset;
+      positions[index+1]=point.y+(column===1?0.022:0);
+      positions[index+2]=point.z+side.z*offset;
+      const pigment=column===1?centerColor:edgeColor;
+      colors[index]=pigment.r; colors[index+1]=pigment.g; colors[index+2]=pigment.b;
+    }
+    if(i<segments){
+      const a=i*3,b=(i+1)*3;
+      indices.push(a,b,a+1,b,b+1,a+1,a+1,b+1,a+2,b+1,b+2,a+2);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.setIndex(indices); geometry.computeVertexNormals(); geometry.computeBoundingSphere();
+  const material=new THREE.MeshStandardMaterial({
+    vertexColors:true,roughness:1,metalness:0,transparent:true,opacity:opts.opacity??0.9,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide,
+  });
+  material.name='Pigment road material';
+  const ribbon=new THREE.Mesh(geometry,material);
+  ribbon.name='Painterly trade road ribbon'; ribbon.receiveShadow=true; ribbon.renderOrder=1;
+  const group=new THREE.Group(); group.name='Cartographic trade road'; group.add(ribbon);
+  group.userData.curve=curve; return group;
+}
+
+function makeRoadMilestones(roads){
+  const transforms=[];
+  roads.forEach((road,roadIndex)=>{
+    const curve=road.userData.curve;
+    const count=Math.max(3,Math.floor(curve.getLength()/4.4));
+    for(let i=1;i<count;i++){
+      const t=i/count;
+      const point=curve.getPointAt(t),tangent=curve.getTangentAt(t);
+      const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+      const direction=(i+roadIndex)%2?1:-1;
+      transforms.push({
+        position:point.clone().addScaledVector(side,direction*0.29),
+        rotation:-Math.atan2(tangent.z,tangent.x),
+        scale:0.72+((i*7+roadIndex*3)%5)*0.07,
+      });
+    }
+  });
+  const material=new THREE.MeshStandardMaterial({color:0x6b604d,roughness:1,flatShading:true});
+  material.name='Roadside milestone stone';
+  const milestones=new THREE.InstancedMesh(new THREE.BoxGeometry(0.32,0.12,0.16),material,transforms.length);
+  const dummy=new THREE.Object3D();
+  transforms.forEach((item,index)=>{
+    dummy.position.copy(item.position); dummy.position.y+=0.08;
+    dummy.rotation.set(0,item.rotation,0); dummy.scale.setScalar(item.scale); dummy.updateMatrix();
+    milestones.setMatrixAt(index,dummy.matrix);
+  });
+  milestones.instanceMatrix.needsUpdate=true;
+  milestones.name='Instanced roadside milestones'; milestones.receiveShadow=true; milestones.castShadow=true;
+  return milestones;
+}
+
+const ATLAS_BRIDGE_MATERIALS={
+  timber:new THREE.MeshStandardMaterial({color:0x8a5f3b,roughness:0.96}),
+  darkTimber:new THREE.MeshStandardMaterial({color:0x3e2a22,roughness:1}),
+  vermilion:new THREE.MeshStandardMaterial({color:0x9e3024,roughness:0.82}),
+  stone:new THREE.MeshStandardMaterial({color:0x837c6d,roughness:1,flatShading:true}),
+  stoneDark:new THREE.MeshStandardMaterial({color:0x4b4b46,roughness:1,flatShading:true}),
+  sandstone:new THREE.MeshStandardMaterial({color:0xc39b62,roughness:1,flatShading:true}),
+  copper:new THREE.MeshStandardMaterial({color:0x76543c,roughness:0.72,metalness:0.18}),
+  stormBlue:new THREE.MeshStandardMaterial({color:0x405f70,roughness:0.78,metalness:0.12}),
+  gold:new THREE.MeshStandardMaterial({color:0xb68a3f,roughness:0.62,metalness:0.28}),
+  bamboo:new THREE.MeshStandardMaterial({color:0x66734b,roughness:1}),
+  rope:new THREE.MeshStandardMaterial({color:0x5a4531,roughness:1}),
+  windCloth:new THREE.MeshStandardMaterial({color:0x8e5431,roughness:1,side:THREE.DoubleSide}),
+};
+
+function makeAtlasBridge(cx, cy, rotation=0, scale=1, style='timber'){
+  const group=new THREE.Group();
+  const materials=ATLAS_BRIDGE_MATERIALS;
+  const addPart=(name,geometry,material,x,y,z,rx=0,ry=0,rz=0)=>{
+    const part=new THREE.Mesh(geometry,material);
+    part.name=name;
+    part.position.set(x,y,z);
+    part.rotation.set(rx,ry,rz);
+    part.castShadow=true;
+    part.receiveShadow=true;
+    group.add(part);
+    return part;
+  };
+  const addRail=(material,height=2.38)=>{
+    for(const z of [-0.34,0.34]){
+      addPart('Bridge parapet',new THREE.BoxGeometry(2.9*scale,0.12,0.08),material,0,height,z*scale);
+    }
+  };
+
+  if(style==='earth'){
+    addPart('Earth bridge deck',new THREE.BoxGeometry(3*scale,0.24,0.78*scale),materials.stone,0,2.04,0);
+    addRail(materials.stoneDark,2.34);
+    for(const z of [-0.3,0.3]){
+      addPart('Earth stone arch',new THREE.TorusGeometry(0.62*scale,0.13,7,18,Math.PI),materials.stoneDark,0,1.46,z*scale);
+    }
+    for(const x of [-1.08,1.08]){
+      addPart('Earth bridge pier',new THREE.BoxGeometry(0.32*scale,0.74,0.68*scale),materials.stone,x*scale,1.68,0);
+    }
+  }else if(style==='fire'){
+    addPart('Fire lacquered deck',new THREE.BoxGeometry(2.9*scale,0.18,0.66*scale),materials.darkTimber,0,2.05,0);
+    addRail(materials.vermilion,2.4);
+    for(const x of [-1.16,1.16]){
+      for(const z of [-0.43,0.43]) addPart('Fire torii post',new THREE.CylinderGeometry(0.07,0.09,1.1,8),materials.vermilion,x*scale,2.62,z*scale);
+      addPart('Fire torii beam',new THREE.BoxGeometry(0.16,0.13,1.18*scale),materials.vermilion,x*scale,3.12,0);
+      addPart('Fire torii cap',new THREE.BoxGeometry(0.12,0.08,1.36*scale),materials.darkTimber,x*scale,3.23,0);
+    }
+  }else if(style==='wind'){
+    addPart('Wind sandstone deck',new THREE.BoxGeometry(2.9*scale,0.22,0.72*scale),materials.sandstone,0,2.04,0);
+    addRail(materials.copper,2.35);
+    for(const x of [-1.08,1.08]){
+      for(const z of [-0.41,0.41]){
+        addPart('Wind bridge mast',new THREE.CylinderGeometry(0.035,0.05,0.92,6),materials.copper,x*scale,2.66,z*scale);
+        addPart('Wind bridge banner',new THREE.PlaneGeometry(0.34*scale,0.24),materials.windCloth,x*scale,2.88,z*scale,0,0,z<0?0.16:-0.16);
+      }
+    }
+  }else if(style==='lightning'){
+    addPart('Lightning bridge deck',new THREE.BoxGeometry(2.9*scale,0.2,0.68*scale),materials.stormBlue,0,2.05,0);
+    for(const x of [-1.18,1.18]){
+      for(const z of [-0.38,0.38]) addPart('Lightning conductor',new THREE.CylinderGeometry(0.045,0.065,1.1,7),materials.gold,x*scale,2.65,z*scale);
+    }
+    for(const z of [-0.38,0.38]){
+      addPart('Lightning catenary rail',new THREE.TorusGeometry(1.18*scale,0.035,6,24,Math.PI),materials.gold,0,2.18,z*scale);
+    }
+  }else if(style==='bamboo'){
+    addPart('Bamboo bridge deck',new THREE.BoxGeometry(2.9*scale,0.17,0.68*scale),materials.timber,0,2.05,0);
+    for(const x of [-1.16,1.16]){
+      for(const z of [-0.4,0.4]) addPart('Bamboo covered post',new THREE.CylinderGeometry(0.055,0.07,0.92,7),materials.bamboo,x*scale,2.56,z*scale);
+    }
+    addPart('Bamboo covered roof',new THREE.BoxGeometry(2.98*scale,0.09,0.68*scale),materials.bamboo,0,3.06,-0.25*scale,-0.48);
+    addPart('Bamboo covered roof',new THREE.BoxGeometry(2.98*scale,0.09,0.68*scale),materials.bamboo,0,3.06,0.25*scale,0.48);
+  }else if(style==='rope'){
+    addPart('Rope bridge plank deck',new THREE.BoxGeometry(2.9*scale,0.16,0.62*scale),materials.timber,0,2.03,0);
+    for(const x of [-1.18,1.18]){
+      for(const z of [-0.38,0.38]) addPart('Rope bridge post',new THREE.CylinderGeometry(0.045,0.06,0.94,7),materials.darkTimber,x*scale,2.55,z*scale);
+    }
+    for(const z of [-0.38,0.38]){
+      addPart('Rope suspension cable',new THREE.TorusGeometry(1.18*scale,0.025,5,22,Math.PI),materials.rope,0,2.2,z*scale);
+      for(const x of [-0.72,-0.24,0.24,0.72]) addPart('Rope vertical tie',new THREE.CylinderGeometry(0.012,0.012,0.42,5),materials.rope,x*scale,2.39,z*scale);
+    }
+  }else{
+    addPart('Timber bridge deck',new THREE.BoxGeometry(2.8*scale,0.18,0.6*scale),materials.timber,0,2.05,0);
+    addRail(materials.darkTimber);
+  }
+
+  group.name=`Atlas bridge - ${style}`;
+  group.userData.bridgeStyle=style;
+  group.position.set(cx,0,-cy);
+  group.rotation.y=rotation;
+  return group;
+}
+
+const ATLAS_WATERFALL_MATERIALS={
+  water:new THREE.MeshStandardMaterial({
+    color:0x86bfc3,emissive:0x173f43,emissiveIntensity:0.1,
+    transparent:true,opacity:0.82,side:THREE.DoubleSide,roughness:0.48,
+    depthWrite:false,vertexColors:true,
+  }),
+  pool:new THREE.MeshStandardMaterial({color:0x3e8588,transparent:true,opacity:0.7,roughness:0.5,depthWrite:false}),
+  foam:new THREE.MeshStandardMaterial({color:0xd8e3d9,transparent:true,opacity:0.76,roughness:0.92,depthWrite:false}),
+  mist:new THREE.MeshBasicMaterial({color:0xdce5df,transparent:true,opacity:0.22,depthWrite:false,side:THREE.DoubleSide}),
+  mountainRock:new THREE.MeshStandardMaterial({color:0x555c59,roughness:1,flatShading:true}),
+  forestRock:new THREE.MeshStandardMaterial({color:0x596052,roughness:1,flatShading:true}),
+  moss:new THREE.MeshStandardMaterial({color:0x425f3b,roughness:1,flatShading:true}),
+};
+
+function makeAtlasWaterRibbon(width,height,seed=0){
+  const geometry=new THREE.PlaneGeometry(width,height,4,12);
+  const positions=geometry.getAttribute('position');
+  const uvs=geometry.getAttribute('uv');
+  const colors=new Float32Array(positions.count*3);
+  const pale=new THREE.Color(0xb8d8d3),deep=new THREE.Color(0x4b969d),pigment=new THREE.Color();
+  for(let i=0;i<positions.count;i++){
+    const u=uvs.getX(i),v=uvs.getY(i);
+    const taper=0.74+v*0.26;
+    positions.setX(i,positions.getX(i)*taper+Math.sin(v*13+seed)*width*0.045);
+    positions.setZ(i,Math.sin(v*18+u*5+seed)*0.045+(Math.abs(u-0.5)*0.035));
+    pigment.copy(deep).lerp(pale,0.38+v*0.36+(1-Math.abs(u-0.5)*2)*0.18);
+    colors[i*3]=pigment.r; colors[i*3+1]=pigment.g; colors[i*3+2]=pigment.b;
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makeAtlasWaterfall(cx, cy, height=4, style='mountain'){
+  const group=new THREE.Group();
+  const materials=ATLAS_WATERFALL_MATERIALS;
+  const isForest=style==='forest';
+  const rockMaterial=isForest?materials.forestRock:materials.mountainRock;
+  const rockCount=isForest?8:7;
+
+  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.68,0),rockMaterial,rockCount);
+  const rockDummy=new THREE.Object3D();
+  for(let i=0;i<rockCount;i++){
+    const side=i%2?-1:1;
+    const lane=Math.floor(i/2);
+    const rockHeight=height*(0.55+((i*17)%5)*0.075);
+    rockDummy.scale.set(1+lane*0.1,rockHeight,0.78+((i*3)%4)*0.08);
+    rockDummy.position.set(side*(0.68+lane*0.34),1.5+rockHeight*0.49,-0.2-lane*0.08);
+    rockDummy.rotation.set(0.08*side,0.22*i,0.05*side);
+    rockDummy.updateMatrix(); rocks.setMatrixAt(i,rockDummy.matrix);
+  }
+  rocks.instanceMatrix.needsUpdate=true; rocks.name='Waterfall rock escarpment';
+  rocks.castShadow=true; rocks.receiveShadow=true; group.add(rocks);
+
+  const ribbons=isForest
+    ? [{x:-0.2,y:1.74,w:0.78,h:height,seed:1.6},{x:0.58,y:1.74,w:0.3,h:height*0.72,seed:4.1}]
+    : [{x:-0.42,y:1.74,w:0.34,h:height*0.9,seed:0.7},{x:0,y:1.74,w:0.48,h:height,seed:2.4},{x:0.46,y:1.74,w:0.25,h:height*0.78,seed:5.2}];
+  ribbons.forEach((r,index)=>{
+    const ribbon=new THREE.Mesh(makeAtlasWaterRibbon(r.w,r.h,r.seed),materials.water);
+    ribbon.name='Layered waterfall ribbon';
+    ribbon.position.set(r.x,r.y+r.h/2,0.1+index*0.025);
+    ribbon.renderOrder=3; group.add(ribbon);
+  });
+
+  if(isForest){
+    for(const [x,y,w] of [[-0.25,1.72+height*0.64,1.25],[0.5,1.72+height*0.37,0.72]]){
+      const ledge=new THREE.Mesh(new THREE.BoxGeometry(w,0.18,0.72),materials.moss);
+      ledge.name='Forest waterfall moss ledge'; ledge.position.set(x,y,-0.02);
+      ledge.rotation.z=x*0.08; ledge.castShadow=true; group.add(ledge);
+    }
+  }
+
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(isForest?1.55:1.35,32),materials.pool);
+  pool.name='Waterfall shaded plunge pool'; pool.rotation.x=-Math.PI/2; pool.position.set(0,1.66,0.42);
+  pool.renderOrder=2; group.add(pool);
+  for(const radius of [0.54,0.96]){
+    const foam=new THREE.Mesh(new THREE.TorusGeometry(radius,0.035,6,28),materials.foam);
+    foam.name='Waterfall plunge foam'; foam.rotation.x=Math.PI/2; foam.position.set(0,1.69,0.38);
+    foam.renderOrder=4; group.add(foam);
+  }
+
+  const mistCount=isForest?10:8;
+  const mist=new THREE.InstancedMesh(new THREE.CircleGeometry(0.24,10),materials.mist,mistCount);
+  const dummy=new THREE.Object3D();
+  for(let i=0;i<mistCount;i++){
+    const angle=(i/mistCount)*Math.PI*2;
+    const radius=0.25+(i%4)*0.18;
+    dummy.position.set(Math.cos(angle)*radius,1.86+(i%3)*0.12,0.24+Math.sin(angle)*0.28);
+    dummy.rotation.set(0,0,angle*0.23);
+    dummy.scale.setScalar(0.72+(i%5)*0.13); dummy.updateMatrix(); mist.setMatrixAt(i,dummy.matrix);
+  }
+  mist.instanceMatrix.needsUpdate=true; mist.name='Instanced waterfall mist'; mist.renderOrder=5; group.add(mist);
+
+  group.name=`Atlas waterfall - ${style}`;
+  group.userData.waterfallStyle=style;
+  group.position.set(cx,0,-cy);
+  return group;
+}
+
+function makeAtlasSettlement(cx,cy,opts={}){
+  const count=opts.count ?? 18;
+  const scale=opts.scale ?? 1;
+  const group=new THREE.Group();
+  group.position.set(cx,0,-cy);
+  const bodyMat=new THREE.MeshStandardMaterial({color:opts.wall ?? 0xbda777,roughness:0.95});
+  const roofMat=new THREE.MeshStandardMaterial({color:opts.roof ?? 0x744a32,roughness:0.9,flatShading:true});
+  const bodies=new THREE.InstancedMesh(new THREE.BoxGeometry(0.58,0.5,0.52),bodyMat,count);
+  const roofs=new THREE.InstancedMesh(new THREE.ConeGeometry(0.48,0.5,4),roofMat,count);
+  const d=new THREE.Object3D();
+  const baseY=opts.height ?? 2.25;
+  for(let i=0;i<count;i++){
+    const a=(i/count)*Math.PI*2+(i%3)*0.23;
+    const ring=0.8+Math.floor(i/6)*0.78+(i%2)*0.18;
+    const x=Math.cos(a)*ring, z=Math.sin(a)*ring*0.72;
+    const s=(0.7+((i*37)%10)/22)*scale;
+    d.position.set(x,baseY,z); d.rotation.set(0,a+Math.PI/4,0); d.scale.setScalar(s); d.updateMatrix();
+    bodies.setMatrixAt(i,d.matrix);
+    d.position.y=baseY+0.48*s; d.rotation.y=a+Math.PI/4; d.updateMatrix();
+    roofs.setMatrixAt(i,d.matrix);
+  }
+  bodies.instanceMatrix.needsUpdate=true;
+  roofs.instanceMatrix.needsUpdate=true;
+  bodies.castShadow=roofs.castShadow=true;
+  bodies.receiveShadow=true;
+  group.add(bodies,roofs);
+  return group;
 }
 
 /* ---------- biomes ---------- */
@@ -334,11 +990,8 @@ function forestCluster(cx, cy, n, spread, color=0x4a6b3d){
 // Desert (Suna)
 function makeDesert(cx, cy){
   const g = new THREE.Group();
-  const sand = new THREE.Mesh(
-    new THREE.CircleGeometry(13, 48),
-    new THREE.MeshStandardMaterial({color:0xe2c486, roughness:1})
-  );
-  sand.rotation.x = -Math.PI/2;
+  const sand = makeLandDisc(cx,-cy,13,POLY_MAIN,
+    new THREE.MeshStandardMaterial({color:0xe2c486,roughness:1,map:atlasLandTexture,bumpMap:atlasBumpTexture,bumpScale:0.08}));
   sand.position.set(cx, 1.22, -cy);
   g.add(sand);
   // dunes
@@ -529,7 +1182,7 @@ function makeBridge(cx, cy){
 /* ---------- ambient terrain fillers ---------- */
 
 // Stylized mountain peak cluster — fills empty land
-function makePeakCluster(cx, cy, count=6, scale=1.0, palette='stone'){
+function makePeakCluster(cx, cy, count=6, scale=1.0, palette='stone', baseY=1.2){
   const g = new THREE.Group();
   const cz = -cy;
   let palA, palB, palC;
@@ -549,6 +1202,10 @@ function makePeakCluster(cx, cy, count=6, scale=1.0, palette='stone'){
     palA = new THREE.MeshStandardMaterial({color:0x5a4a4a, roughness:1, flatShading:true});
     palB = new THREE.MeshStandardMaterial({color:0x3a2a2a, roughness:1, flatShading:true});
     palC = new THREE.MeshStandardMaterial({color:0x7a6060, roughness:1, flatShading:true});
+  } else if(palette === 'snow'){
+    palA = new THREE.MeshStandardMaterial({color:0xc5e1e2, roughness:0.9, flatShading:true});
+    palB = new THREE.MeshStandardMaterial({color:0x80b7bd, roughness:0.82, flatShading:true});
+    palC = new THREE.MeshStandardMaterial({color:0xf0f7f2, roughness:0.95, flatShading:true});
   }
   const pal = [palA, palB, palC];
   for(let i=0;i<count;i++){
@@ -559,13 +1216,13 @@ function makePeakCluster(cx, cy, count=6, scale=1.0, palette='stone'){
       new THREE.ConeGeometry((0.65+Math.random()*0.45)*scale, h, 5),
       pal[i%3]
     );
-    peak.position.set(cx + Math.cos(a)*r, 1.2+h/2, cz + Math.sin(a)*r);
+    peak.position.set(cx + Math.cos(a)*r, baseY+h/2, cz + Math.sin(a)*r);
     peak.rotation.y = Math.random()*Math.PI;
     g.add(peak);
     // chunky base boulder
     if(Math.random()>0.4){
       const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55*scale, 0), pal[(i+1)%3]);
-      b.position.set(peak.position.x + (Math.random()-0.5)*1.2, 1.2+0.4*scale, peak.position.z + (Math.random()-0.5)*1.2);
+      b.position.set(peak.position.x + (Math.random()-0.5)*1.2, baseY+0.4*scale, peak.position.z + (Math.random()-0.5)*1.2);
       b.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
       g.add(b);
     }
@@ -920,6 +1577,24 @@ function makeKonohaVillage(cx, cy){
   roofInst2.instanceMatrix.needsUpdate = true;
   g.add(bldInst); g.add(bldInst2); g.add(roofInst); g.add(roofInst2);
 
+  // Canon skyline accents — Konoha mixes compact houses with rounded civic
+  // towers and blue/red roofs rather than repeating one roof type everywhere.
+  const canonTowerM = new THREE.MeshStandardMaterial({color:0xd9cfad, roughness:0.86});
+  const canonBlueM = new THREE.MeshStandardMaterial({color:0x416f86, roughness:0.78, emissive:0x132f3c, emissiveIntensity:0.12});
+  const canonGreenM = new THREE.MeshStandardMaterial({color:0x5f7650, roughness:0.84});
+  for(let i=0;i<18;i++){
+    const a = (i/18)*Math.PI*2 + (i%3)*0.12;
+    const rr = 2.2 + (i%4)*1.18;
+    const x = cx + Math.cos(a)*rr;
+    const z = cz + Math.sin(a)*rr*(Rb/R);
+    const h = 0.72 + (i%3)*0.22;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.31,h,10),canonTowerM);
+    body.position.set(x,1.2+h/2,z); g.add(body);
+    const domeMat = i%3===0 ? canonGreenM : canonBlueM;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32,12,7,0,Math.PI*2,0,Math.PI/2),domeMat);
+    dome.position.set(x,1.2+h,z); g.add(dome);
+  }
+
   // Hokage residence — red drum tower with white dome + 火 emblem (anime-accurate)
   const redM = new THREE.MeshStandardMaterial({color:0xc0392b, roughness:0.7});
   const redDarkM = new THREE.MeshStandardMaterial({color:0x9c2b20, roughness:0.75});
@@ -1163,6 +1838,21 @@ function makeSunaVillage(cx, cy){
   windKanji.position.set(cx, 3.3, cz+0.81);
   g.add(windKanji);
 
+  // Raised radial walkways visible in the anime's canyon panoramas.
+  const walkM = new THREE.MeshStandardMaterial({color:0x805b35, roughness:0.95});
+  const supportM = new THREE.MeshStandardMaterial({color:0x65462d, roughness:1});
+  for(let i=0;i<8;i++){
+    const a=(i/8)*Math.PI*2;
+    const len=3.8;
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(len,0.12,0.24),walkM);
+    walk.position.set(cx+Math.cos(a)*len/2,1.66,cz+Math.sin(a)*len/2);
+    walk.rotation.y=-a; g.add(walk);
+    for(const rr of [1.1,3.2]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.065,0.44,6),supportM);
+      post.position.set(cx+Math.cos(a)*rr,1.42,cz+Math.sin(a)*rr); g.add(post);
+    }
+  }
+
   // Sand drifts scattered
   for(let i=0;i<14;i++){
     const a = Math.random()*Math.PI*2;
@@ -1182,10 +1872,10 @@ function makeSunaVillage(cx, cy){
 function makeIwaVillage(cx, cy){
   const g = new THREE.Group();
   const cz = -cy;
-  const stoneL = new THREE.MeshStandardMaterial({color:0xb0b0b0, roughness:1, flatShading:true});
-  const stoneM = new THREE.MeshStandardMaterial({color:0x9a9a9c, roughness:1, flatShading:true});
-  const stoneD = new THREE.MeshStandardMaterial({color:0x7a7a7c, roughness:1, flatShading:true});
-  const roofM  = new THREE.MeshStandardMaterial({color:0x5a5a5c, roughness:0.95, flatShading:true});
+  const stoneL = new THREE.MeshStandardMaterial({color:0xb8b0a0, roughness:1, flatShading:true});
+  const stoneM = new THREE.MeshStandardMaterial({color:0x97958f, roughness:1, flatShading:true});
+  const stoneD = new THREE.MeshStandardMaterial({color:0x686c69, roughness:1, flatShading:true});
+  const roofM  = new THREE.MeshStandardMaterial({color:0x4f5351, roughness:0.95, flatShading:true});
   const accent = new THREE.MeshStandardMaterial({color:0x8a3030, roughness:0.85});
   const cableM = new THREE.MeshStandardMaterial({color:0x404040, roughness:0.7});
 
@@ -1202,6 +1892,20 @@ function makeIwaVillage(cx, cy){
     peak.rotation.y = Math.random()*Math.PI;
     g.add(peak);
   }
+
+  // Iwa's narrow mountain waterfalls, a recurring part of its canonical
+  // panorama, descending between the rock towers.
+  const fallM = new THREE.MeshStandardMaterial({
+    color:0x72b9ca, emissive:0x236b7c, emissiveIntensity:0.35,
+    transparent:true, opacity:0.78, roughness:0.38, side:THREE.DoubleSide,
+  });
+  [-3.8,-0.9,2.9].forEach((dx,i)=>{
+    const h=2.6+i*0.55;
+    const fall=new THREE.Mesh(new THREE.PlaneGeometry(0.22+i*0.04,h),fallM);
+    fall.position.set(cx+dx,1.35+h/2,cz+5.1-(i%2)*0.35); g.add(fall);
+    const pool=new THREE.Mesh(new THREE.CircleGeometry(0.38+i*0.08,16),fallM);
+    pool.rotation.x=-Math.PI/2; pool.position.set(cx+dx,1.24,cz+5.12-(i%2)*0.35); g.add(pool);
+  });
 
   // central Tsuchikage tower — bulbous body + conical roof + finial
   const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 1.4, 12), stoneM);
@@ -1287,9 +1991,9 @@ function makeKumoVillage(cx, cy){
   const rockL = new THREE.MeshStandardMaterial({color:0xa89478, roughness:1, flatShading:true});
   const rockM = new THREE.MeshStandardMaterial({color:0x8a7660, roughness:1, flatShading:true});
   const rockD = new THREE.MeshStandardMaterial({color:0x6c5848, roughness:1, flatShading:true});
-  const blueTower = new THREE.MeshStandardMaterial({color:0x4a7090, roughness:0.65, metalness:0.2, emissive:0x183a5a, emissiveIntensity:0.2});
-  const blueDark  = new THREE.MeshStandardMaterial({color:0x2a4a68, roughness:0.7, metalness:0.25});
-  const gold      = new THREE.MeshStandardMaterial({color:0xd4a838, roughness:0.55, metalness:0.5, emissive:0x6a5018, emissiveIntensity:0.35});
+  const blueTower = new THREE.MeshStandardMaterial({color:0x397aa5, roughness:0.65, metalness:0.14, emissive:0x164c70, emissiveIntensity:0.42});
+  const blueDark  = new THREE.MeshStandardMaterial({color:0x203f5d, roughness:0.7, metalness:0.2, emissive:0x0d263c, emissiveIntensity:0.2});
+  const gold      = new THREE.MeshStandardMaterial({color:0xe0b947, roughness:0.55, metalness:0.42, emissive:0x765718, emissiveIntensity:0.42});
   const finialM   = new THREE.MeshStandardMaterial({color:0xe8c248, roughness:0.4, metalness:0.7, emissive:0x8a6a18, emissiveIntensity:0.45});
   const treeM     = new THREE.MeshStandardMaterial({color:0x3a6a30, roughness:0.85, flatShading:true});
   const cableM    = new THREE.MeshStandardMaterial({color:0x404040, roughness:0.7});
@@ -1452,7 +2156,7 @@ function makeKumoVillage(cx, cy){
   }
 
   // Cloud puffs swirling between peaks
-  const cloudM = new THREE.MeshStandardMaterial({color:0xfffaf0, roughness:1, transparent:true, opacity:0.82});
+  const cloudM = new THREE.MeshStandardMaterial({color:0xfffaf0, roughness:1, transparent:true, opacity:0.7});
   for(let i=0;i<14;i++){
     const a = (i/14)*Math.PI*2 + Math.random()*0.3;
     const r = 2.8 + Math.random()*1.8;
@@ -1845,9 +2549,9 @@ function makeKiriVillage(cx, cy){
   const wallA = new THREE.MeshStandardMaterial({color:0xa8b0b8, roughness:0.88});
   const wallB = new THREE.MeshStandardMaterial({color:0x8a929c, roughness:0.88});
   const wallC = new THREE.MeshStandardMaterial({color:0xb8c0c8, roughness:0.88});
-  const domeA = new THREE.MeshStandardMaterial({color:0x4a525c, roughness:0.85});
-  const domeB = new THREE.MeshStandardMaterial({color:0x3a424c, roughness:0.85});
-  const trimM = new THREE.MeshStandardMaterial({color:0x5a626c, roughness:0.85});
+  const domeA = new THREE.MeshStandardMaterial({color:0x7896aa, roughness:0.82, emissive:0x25485d, emissiveIntensity:0.42});
+  const domeB = new THREE.MeshStandardMaterial({color:0x5e7b92, roughness:0.84, emissive:0x1d4056, emissiveIntensity:0.38});
+  const trimM = new THREE.MeshStandardMaterial({color:0x697b87, roughness:0.85});
   const accentM = new THREE.MeshStandardMaterial({color:0x8a3030, roughness:0.85});
   const plateM = new THREE.MeshStandardMaterial({color:0xc8d0d8, roughness:0.8});
 
@@ -1884,6 +2588,15 @@ function makeKiriVillage(cx, cy){
     const dome = new THREE.Mesh(new THREE.SphereGeometry(r*1.02, 16, 10, 0, Math.PI*2, 0, Math.PI/2), dMat);
     dome.position.set(cx+dx, 1.7+h, cz+dz);
     g.add(dome);
+    // Canon Kiri rooftops often carry moss and vegetation in the wet climate.
+    if(!mizu && i%3===0){
+      const mossM = new THREE.MeshStandardMaterial({color:i%2?0x496e58:0x5a7960,roughness:1,flatShading:true});
+      for(let j=0;j<3;j++){
+        const moss = new THREE.Mesh(new THREE.IcosahedronGeometry(r*0.22,0),mossM);
+        moss.position.set(cx+dx+(j-1)*r*0.28,1.7+h+r*0.36,cz+dz-r*0.08);
+        moss.scale.set(1.1,0.45,0.9); g.add(moss);
+      }
+    }
     // antenna spike (some buildings)
     if(Math.random()>0.55 && !mizu){
       const sp = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.45, 6), dMat);
@@ -1910,15 +2623,15 @@ function makeKiriVillage(cx, cy){
     }
   });
 
-  // Heavy mist — dense low + mid puffs all over (canon hallmark)
-  const mistA = new THREE.MeshStandardMaterial({color:0xeaeef2, roughness:1, transparent:true, opacity:0.72});
-  const mistB = new THREE.MeshStandardMaterial({color:0xc0c8d0, roughness:1, transparent:true, opacity:0.5});
-  for(let i=0;i<34;i++){
+  // Low translucent mist frames the skyline without hiding the blue towers.
+  const mistA = new THREE.MeshStandardMaterial({color:0xeaeef2, roughness:1, transparent:true, opacity:0.2, depthWrite:false});
+  const mistB = new THREE.MeshStandardMaterial({color:0xc0c8d0, roughness:1, transparent:true, opacity:0.13, depthWrite:false});
+  for(let i=0;i<12;i++){
     const a = Math.random()*Math.PI*2;
     const r = Math.random()*5.5;
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95+Math.random()*0.65, 1), Math.random()>0.5?mistA:mistB);
-    m.position.set(cx+Math.cos(a)*r, 1.5+Math.random()*2.4, cz+Math.sin(a)*r);
-    m.scale.set(1.5+Math.random()*0.5, 0.32+Math.random()*0.18, 1.2+Math.random()*0.4);
+    m.position.set(cx+Math.cos(a)*r, 1.25+Math.random()*1.5, cz+Math.sin(a)*r);
+    m.scale.set(1.35+Math.random()*0.45, 0.2+Math.random()*0.12, 1.1+Math.random()*0.35);
     g.add(m);
   }
 
@@ -1926,17 +2639,75 @@ function makeKiriVillage(cx, cy){
 }
 
 // Pays du Feu — forests AROUND Konoha (city occupies center)
-scene.add(forestCluster(12, 12, 35, 7, 0x6f9054));     // NE of Konoha
-scene.add(forestCluster(-18, -2, 45, 10, 0x7d9c5e));   // W of Konoha
-scene.add(forestCluster(12, -4, 30, 7, 0x83a25e));     // SE of Konoha
-scene.add(forestCluster(-8, -12, 35, 8, 0x76995a));    // S of Konoha
+scene.add(forestCluster(12, 12, 35, 7, 0x6f9054, 1, 'broadleaf'));     // NE of Konoha
+scene.add(forestCluster(-18, -2, 45, 10, 0x7d9c5e, 1, 'broadleaf'));  // W of Konoha
+scene.add(forestCluster(12, -4, 30, 7, 0x83a25e, 1, 'broadleaf'));    // SE of Konoha
+scene.add(forestCluster(-8, -12, 35, 8, 0x76995a, 1, 'broadleaf'));   // S of Konoha
 // scattered groves in Earth / Wind borders
-scene.add(forestCluster(-22, 6, 22, 8, 0x8aa66a));
-scene.add(forestCluster(-18, -10, 18, 6, 0x95ad78));
+scene.add(forestCluster(-22, 6, 22, 8, 0x8aa66a, 0.9, 'pine'));
+scene.add(forestCluster(-18, -10, 18, 6, 0x95ad78, 0.86, 'broadleaf'));
 // Lightning country pine forests
-scene.add(forestCluster(36, 18, 26, 8, 0x6d8c52));
+scene.add(forestCluster(36, 18, 26, 8, 0x6d8c52, 1.05, 'pine'));
 // Water country damp groves
-scene.add(forestCluster(43, -10, 20, 6, 0x6b9558));
+scene.add(forestCluster(43, -10, 20, 6, 0x6b9558, 1, 'cypress'));
+// Peripheral atlas biomes
+scene.add(forestCluster(20, 3, 30, 4, 0x28543a, 1, 'pine'));
+scene.add(forestCluster(82, 9, 300, 15, 0x24592c, 1.3, 'bamboo'));
+scene.add(forestCluster(-8, -42, 110, 7, 0x315c2c, 1.05, 'broadleaf'));
+scene.add(forestCluster(31, -41, 84, 6, 0x2f5238, 1.08, 'cypress'));
+scene.add(forestCluster(9, -57, 96, 7, 0x376531, 1.02, 'broadleaf'));
+
+// Continental rivers — flat pigment ribbons with widening mouths and muddy
+// banks, integrated into the terrain instead of hovering as emissive tubes.
+const ATLAS_RIVER_PATHS=[
+  [[-52,20],[-46,15],[-40,8],[-38,1],[-33,-7],[-27,-14],[-20,-22]],
+  [[-18,22],[-16,16],[-13,10],[-13,4],[-9,-2],[-3,-8]],
+  [[23,24],[30,22],[37,19],[45,18],[50,20]],
+  [[68,16],[75,13],[82,10],[90,7],[97,5]],
+  [[-8,-31],[-7,-37],[-8,-43],[-6,-50]],
+  [[30,-31],[32,-36],[31,-42],[33,-48]],
+];
+const atlasRiverNetwork=new THREE.Group(); atlasRiverNetwork.name='Atlas painterly river network';
+const atlasRivers=ATLAS_RIVER_PATHS.map((points,index)=>makeAtlasRiver(points,{
+  width:index<2?0.48:0.42,
+  bankColor:index===2||index===3?0x66705e:0x716d58,
+  edgeColor:index>=4?0x497879:0x3d7475,
+}));
+atlasRiverNetwork.add(...atlasRivers,makeRiverSandbars(atlasRivers)); scene.add(atlasRiverNetwork);
+globalThis.AtlasRiverNetwork=Object.freeze({group:atlasRiverNetwork,rivers:atlasRivers,sandbars:atlasRiverNetwork.getObjectByName('Instanced river sandbars')});
+
+// Ochre trade roads and pilgrimage paths. These are flat illustrated ribbons,
+// not glowing tubes, so the road network reads as part of the terrain.
+const ATLAS_ROAD_PATHS=[
+  [[-32,-15],[-25,-10],[-18,-3],[-10,3],[-3,5]],
+  [[-3,5],[-5,12],[-4,20]],
+  [[-3,5],[2,1],[7,-6],[10,-14],[2,-21]],
+  [[18,10],[24,14],[30,17],[35,19]],
+  [[34,-3],[42,-7],[50,-10]],
+  [[66,13],[73,12],[81,10],[89,7],[96,4]],
+  [[-8,-33],[-9,-40],[-7,-48]],
+];
+const atlasRoadNetwork=new THREE.Group(); atlasRoadNetwork.name='Atlas road and pilgrimage network';
+const atlasRoads=ATLAS_ROAD_PATHS.map((points,index)=>makeAtlasRoad(points,{
+  width:index===5?0.42:0.34,height:1.88,color:index===6?0xb8a27d:0xbd955d,edgeColor:index===6?0x68665d:0x765735,opacity:0.92,
+}));
+atlasRoadNetwork.add(...atlasRoads,makeRoadMilestones(atlasRoads)); scene.add(atlasRoadNetwork);
+globalThis.AtlasRoadNetwork=Object.freeze({group:atlasRoadNetwork,roads:atlasRoads,milestones:atlasRoadNetwork.getObjectByName('Instanced roadside milestones')});
+
+  scene.add(makeAtlasBridge(-39, 6, -0.55, 0.85, 'earth'));
+  scene.add(makeAtlasBridge(-13, 7, 0.12, 0.8, 'fire'));
+  scene.add(makeAtlasBridge(-24, -16, -0.42, 0.82, 'wind'));
+  scene.add(makeAtlasBridge(34, 20, -0.48, 0.78, 'lightning'));
+  scene.add(makeAtlasBridge(82, 10, -0.52, 0.84, 'bamboo'));
+  scene.add(makeAtlasBridge(-7.5, -41, 0.1, 0.72, 'rope'));
+scene.add(makeAtlasWaterfall(19, 37, 5.2, 'mountain'));
+scene.add(makeAtlasWaterfall(32, -39, 4.2, 'forest'));
+scene.add(makeAtlasSettlement(20,3,{count:12,scale:0.72,height:2.45,roof:0x3f5034}));
+scene.add(makeAtlasSettlement(74,8,{count:20,scale:0.78,height:2.8,roof:0x48602d}));
+scene.add(makeAtlasSettlement(92,4,{count:14,scale:0.72,height:2.45,roof:0x5d3e2b}));
+scene.add(makeAtlasSettlement(-7,-38,{count:14,scale:0.7,height:2.35,roof:0x70452d}));
+scene.add(makeAtlasSettlement(8,-56,{count:16,scale:0.74,height:2.35,roof:0x6a412c}));
+scene.add(makeAtlasSettlement(31,-48,{count:10,scale:0.68,height:2.7,roof:0x4c4240,wall:0xc9c3ae}));
 
 // place biomes
 scene.add(makeDesert(-28, -15));        // Suna
@@ -1955,6 +2726,8 @@ scene.add(makeHotSprings(8, 17));
 
 // Tea/Bamboo forest — Earth/Wind border SW
 scene.add(makeBambooForest(-42, -4));
+// Vast eastern bamboo canopy from the illustrated atlas
+scene.add(makeBambooForest(82, 9));
 
 // Mt Myōboku landscape — south Fire (Naruto's sennin training)
 scene.add(makeMyobokuLandscape(-12, -16));
@@ -1975,6 +2748,19 @@ scene.add(makePeakCluster(40, -16, 5, 0.9, 'stone'));    // Water peninsula peak
 scene.add(makePeakCluster(33, -10, 4, 0.8, 'forest'));   // Water inner groves
 scene.add(makePeakCluster(-32, 5, 5, 0.9, 'desert'));    // Wind-Earth border
 scene.add(makePeakCluster(15, -10, 4, 0.8, 'forest'));   // SE Fire small ridge
+scene.add(makePeakCluster(-22, 41, 15, 1.35, 'snow', 4.1));   // western polar crown
+scene.add(makePeakCluster(19, 42, 17, 1.45, 'snow', 4.2));    // eastern polar crown
+scene.add(makePeakCluster(-31, 42, 9, 1.0, 'snow', 3.8));
+scene.add(makePeakCluster(-10, 40, 9, 1.0, 'snow', 3.8));
+scene.add(makePeakCluster(10, 41, 9, 1.05, 'snow', 3.9));
+scene.add(makePeakCluster(29, 39, 9, 1.0, 'snow', 3.8));
+scene.add(makePeakCluster(70, 15, 9, 1.0, 'forest', 2.6));    // eastern highlands
+scene.add(makePeakCluster(94, 8, 8, 0.9, 'forest', 2.5));
+scene.add(makePeakCluster(78, 16, 11, 1.35, 'forest', 2.9));
+scene.add(makePeakCluster(89, 14, 10, 1.25, 'forest', 2.8));
+scene.add(makePeakCluster(31, -40, 10, 1.05, 'snow', 3.2));   // Frost Fang island
+scene.add(makePeakCluster(-8, -44, 7, 0.9, 'forest'));   // Tea peninsula
+scene.add(makePeakCluster(9, -57, 6, 0.82, 'forest'));   // Sea country
 // villages — episode-accurate stylizations
 // showcase pedestal — frames each village as a featured landmark
 // (stone dais + glowing accent rim + ground halo + lantern ring)
@@ -2033,14 +2819,6 @@ function makeShowcaseBase(cx, cy, r, accent, stone=0x9a8c70){
   g.add(postInst); g.add(lampInst);
   return g;
 }
-
-// bases first (render under villages), then the villages
-scene.add(makeShowcaseBase(-3,  4,   9.6, 0xe06a2c, 0x7d9456)); // Konoha — fire orange, green stone
-scene.add(makeShowcaseBase(-32, -15, 7.6, 0xe0b040, 0xc8a878)); // Suna — sand gold
-scene.add(makeShowcaseBase(-36, 14,  5.6, 0x9a3838, 0x8a8a8c)); // Iwa — stone red
-scene.add(makeShowcaseBase(35,  19,  5.4, 0xe8c248, 0x8a7660)); // Kumo — gold
-scene.add(makeShowcaseBase(42,  -7,  5.6, 0x4a90b0, 0x6a7280)); // Kiri — mist blue, slate
-scene.add(makeShowcaseBase(-2,  -19, 4.0, 0x6aa0c0, 0xc8b89a)); // Wave town — coastal teal, sand
 
 const konohaVillage = makeKonohaVillage(-3, 4);    // Hidden Leaf (includes Hokage rock cliff)
 scene.add(konohaVillage);
@@ -2147,10 +2925,11 @@ const konohaDetailLabels = [];
     addLabel(wx, gy+1.6, wz, '修行場 Terrain d\'entraînement');
   }
 })();
-scene.add(makeSunaVillage(-32, -15));   // Hidden Sand
-scene.add(makeIwaVillage(-36, 14));     // Hidden Stone
-scene.add(makeKumoVillage(35, 19));     // Hidden Cloud
-scene.add(makeKiriVillage(42, -7));     // Hidden Mist
+const sunaVillage = makeSunaVillage(-32, -15);   // Hidden Sand
+const iwaVillage = makeIwaVillage(-36, 14);      // Hidden Stone
+const kumoVillage = makeKumoVillage(35, 19);     // Hidden Cloud
+const kiriVillage = makeKiriVillage(42, -7);     // Hidden Mist
+scene.add(sunaVillage, iwaVillage, kumoVillage, kiriVillage);
 
 // stylized mountain icons — flat extruded pictograms (Iwa, Iron) on land only
 function makeMountainIcon(cx, cz, scale=1, color=0x7a8a6a){

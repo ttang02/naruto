@@ -9,13 +9,21 @@ import gsap from 'gsap';
 
 Object.assign(window, { THREE, OrbitControls, CSS2DRenderer, CSS2DObject, EffectComposer, RenderPass, UnrealBloomPass, GLTFExporter, gsap });
 
+const BUILD_VERSION = 'atlas-2026.08.11.14';
+document.documentElement.dataset.build = BUILD_VERSION;
+
 const chunks = [
   './data/world.js',
   './core/quality-policy.js',
   './core/scene-bootstrap.js',
   './world/terrain.js',
+  './world/secondary-world.js',
   './characters/actors-and-markers.js',
+  './world/atlas-design.js',
+  './world/canonical-village-art.js',
+  './world/reference-world-design.js',
   './features/routes-and-ui.js',
+  './world/story-cartography.js',
   './features/world-effects.js',
   './features/cinematic-controller.js',
   './features/action-registry.js',
@@ -25,14 +33,14 @@ const chunks = [
   './features/missions.js',
   './features/shinobi-center.js',
   './core/render-loop.js',
-  './features/dock.js',   // doit charger après tous les créateurs de boutons
-  './features/tour.js',
 ];
 
 function loadClassicScript(path) {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = new URL(path, import.meta.url).href;
+    const source = new URL(path, import.meta.url);
+    source.searchParams.set('v', BUILD_VERSION);
+    script.src = source.href;
     script.async = false;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Unable to load ${path}`));

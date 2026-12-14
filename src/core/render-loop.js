@@ -13,6 +13,8 @@ function tick(){
   const frameNow = performance.now();
   waterMat.uniforms.uTime.value = t;
   waterMat.uniforms.uCamPos.value.copy(camera.position);
+  skyMat.uniforms.uTime.value = t;
+  skyDome.position.copy(camera.position);
 
   if(qualityMode === 'auto' && _frame > 120){
     const nextTier = adaptiveQualityState.pushFrame(dt * 1000);
@@ -218,6 +220,12 @@ function tick(){
   // proximity glow + distance counter — DOM/screen-projection work, every 2nd frame
   _frame++;
   tickDayNight(t);
+  globalThis.AtlasVillageLOD?.tick(camera,controls.target);
+  globalThis.CanonicalVillageArt?.tick(t);
+  globalThis.SecondaryWorld?.tick(t,camera);
+  globalThis.ReferenceWorldDesign?.tick(t,camera,controls.target);
+  globalThis.StoryCartography?.tick(t,camera,controls.target);
+  globalThis.AtlasBijuuLOD?.tick(t,camera,controls.target);
   cinematicController.tick(t, dt);
   tickAura(t);
   if(!reducedMotion) tickShake();
@@ -277,8 +285,14 @@ applyPhase((_savedPhase && ['p1','p2','p3','all'].includes(_savedPhase)) ? _save
 selectLocation((_savedLoc && LOCATIONS.some(l=>l.id===_savedLoc)) ? _savedLoc : 'konoha', false);
 
 // cinematic intro: GSAP flies the camera from high overview down to the default view
-camera.position.set(0, 160, 120);
-gsap.to(camera.position, {x:0, y:95, z:70, duration:2.4, ease:'power3.out'});
+camera.position.set(16, 315, 112);
+gsap.to(camera.position, {x:16, y:220, z:75, duration:2.4, ease:'power3.out'});
+if(globalThis.__initialMapLocation){
+  // Let OrbitControls settle after the overview tween before moving both the
+  // camera and its target; otherwise the first controls update preserves the
+  // overview altitude and cancels the architectural close-up.
+  gsap.delayedCall(4.1, ()=> selectLocation(globalThis.__initialMapLocation, true));
+}
 
 tick();
 

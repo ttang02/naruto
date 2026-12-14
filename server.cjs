@@ -4,6 +4,7 @@ const path = require('node:path');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 8081);
+const host = process.env.NARUTO_HOST || '127.0.0.1';
 const mime = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -28,9 +29,13 @@ http.createServer((request, response) => {
       response.writeHead(404).end('Not found');
       return;
     }
-    response.writeHead(200, { 'Content-Type': mime[path.extname(filePath)] || 'application/octet-stream' });
+    response.writeHead(200, {
+      'Content-Type': mime[path.extname(filePath)] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    });
     fs.createReadStream(filePath).pipe(response);
   });
-}).listen(port, '127.0.0.1', () => {
-  console.log(`Naruto map: http://127.0.0.1:${port}`);
+}).listen(port, host, () => {
+  const displayHost = host.includes(':') ? `[${host}]` : host;
+  console.log(`Naruto map: http://${displayHost}:${port}`);
 });

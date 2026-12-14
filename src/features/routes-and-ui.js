@@ -171,6 +171,175 @@ const dossier = {
   strip: $('#dossier-strip'),
 };
 const dossierEl = $('#dossier');
+const villageCinematicEl = document.createElement('section');
+villageCinematicEl.id = 'village-cinematic';
+villageCinematicEl.className = 'village-cinematic';
+villageCinematicEl.setAttribute('aria-live','polite');
+villageCinematicEl.setAttribute('aria-hidden','true');
+villageCinematicEl.innerHTML = `
+  <div class="village-cinematic__bar village-cinematic__bar--top" aria-hidden="true"></div>
+  <div class="village-cinematic__bar village-cinematic__bar--bottom" aria-hidden="true"></div>
+  <button class="village-cinematic__exit" type="button" aria-label="Retour à la carte du monde">
+    <span aria-hidden="true">←</span><span>Carte du monde</span>
+  </button>
+  <div class="village-cinematic__card">
+    <span class="village-cinematic__eyebrow"></span>
+    <div class="village-cinematic__heading">
+      <h2 class="village-cinematic__title"></h2>
+      <span class="village-cinematic__ja"></span>
+    </div>
+    <p class="village-cinematic__description">Choisissez un monument pour commencer la visite guidée.</p>
+    <div class="village-cinematic__landmarks" role="group" aria-label="Monuments emblématiques"></div>
+    <div class="village-cinematic__tour-nav">
+      <button class="village-cinematic__overview" type="button">Vue générale</button>
+      <div class="village-cinematic__stepper" aria-label="Navigation de la visite">
+        <button class="village-cinematic__previous" type="button" aria-label="Monument précédent">←</button>
+        <span class="village-cinematic__counter" aria-live="polite">Vue générale</span>
+        <button class="village-cinematic__next" type="button" aria-label="Monument suivant">→</button>
+      </div>
+    </div>
+  </div>`;
+document.body.appendChild(villageCinematicEl);
+
+const villageCinematicUI={
+  card:villageCinematicEl.querySelector('.village-cinematic__card'),
+  exit:villageCinematicEl.querySelector('.village-cinematic__exit'),
+  bars:[...villageCinematicEl.querySelectorAll('.village-cinematic__bar')],
+  eyebrow:villageCinematicEl.querySelector('.village-cinematic__eyebrow'),
+  title:villageCinematicEl.querySelector('.village-cinematic__title'),
+  ja:villageCinematicEl.querySelector('.village-cinematic__ja'),
+  description:villageCinematicEl.querySelector('.village-cinematic__description'),
+  landmarks:villageCinematicEl.querySelector('.village-cinematic__landmarks'),
+  overview:villageCinematicEl.querySelector('.village-cinematic__overview'),
+  previous:villageCinematicEl.querySelector('.village-cinematic__previous'),
+  next:villageCinematicEl.querySelector('.village-cinematic__next'),
+  counter:villageCinematicEl.querySelector('.village-cinematic__counter'),
+};
+let villageFocusTimeline=null;
+let villageCopyTimeline=null;
+const villageTourState={loc:null,shot:null,index:-1};
+
+function setVillageTourCopy(text){
+  villageCopyTimeline?.kill();
+  const duration=reducedMotion?0:0.18;
+  villageCopyTimeline=gsap.timeline({defaults:{ease:'power2.out'}})
+    .to(villageCinematicUI.description,{autoAlpha:0,y:6,duration},0)
+    .add(()=>{ villageCinematicUI.description.textContent=text; })
+    .set(villageCinematicUI.description,{y:-4})
+    .to(villageCinematicUI.description,{autoAlpha:1,y:0,duration});
+}
+
+function syncVillageTourSelection(){
+  const buttons=[...villageCinematicUI.landmarks.querySelectorAll('[data-landmark-index]')];
+  buttons.forEach((button,index)=>{
+    const active=index===villageTourState.index;
+    button.classList.toggle('is-active',active);
+    button.setAttribute('aria-pressed',active?'true':'false');
+  });
+  const total=villageTourState.shot?.presentation?.landmarks?.length || 0;
+  villageCinematicUI.counter.textContent=villageTourState.index<0?'Vue générale':`${villageTourState.index+1} / ${total}`;
+  villageCinematicUI.previous.disabled=villageTourState.index<0;
+}
+
+function focusVillageLandmark(index){
+  const {loc,shot}=villageTourState;
+  const landmarks=shot?.presentation?.landmarks || [];
+  if(!loc || !landmarks.length) return;
+  const normalized=(index+landmarks.length)%landmarks.length;
+  const landmarkShot=globalThis.CanonicalVillageArt?.focusLandmark?.(loc.id,normalized);
+  if(!landmarkShot) return;
+  villageTourState.index=normalized;
+  document.body.dataset.landmarkFocus=String(normalized);
+  controls.minDistance=10;
+  syncVillageTourSelection();
+  setVillageTourCopy(landmarkShot.description);
+  flyTo(landmarkShot.target,landmarkShot.distance,landmarkShot);
+}
+
+function focusVillageOverview(){
+  const {loc}=villageTourState;
+  if(!loc) return;
+  const shot=globalThis.CanonicalVillageArt?.focus(loc.id) || villageTourState.shot;
+  villageTourState.shot=shot; villageTourState.index=-1;
+  document.body.removeAttribute('data-landmark-focus');
+  controls.minDistance=28;
+  syncVillageTourSelection();
+  setVillageTourCopy('Choisissez un monument pour commencer la visite guidée.');
+  flyTo(new THREE.Vector3(loc.x,shot?.targetY ?? 0,-loc.z),shot?.distance ?? 52,shot || {});
+}
+
+function enterVillageFocus(loc,shot){
+  if(!shot?.presentation) return;
+  controls.minDistance=28;
+  const copy=shot.presentation;
+  villageTourState.loc=loc; villageTourState.shot=shot; villageTourState.index=-1;
+  villageCinematicUI.eyebrow.textContent=copy.eyebrow;
+  villageCinematicUI.title.textContent=loc.name;
+  villageCinematicUI.ja.textContent=copy.ja || loc.ja || '';
+  villageCinematicUI.description.textContent='Choisissez un monument pour commencer la visite guidée.';
+  villageCinematicUI.landmarks.replaceChildren(...copy.landmarks.map((landmark,index)=>{
+    const chip=document.createElement('button'); chip.type='button'; chip.textContent=landmark.label;
+    chip.dataset.landmarkIndex=String(index); chip.dataset.step=String(index+1).padStart(2,'0'); chip.setAttribute('aria-pressed','false');
+    return chip;
+  }));
+  syncVillageTourSelection();
+  document.body.style.setProperty('--village-accent',`#${shot.color.toString(16).padStart(6,'0')}`);
+  document.body.dataset.villageFocus=loc.id;
+  document.body.classList.add('village-focus');
+  villageCinematicEl.setAttribute('aria-hidden','false');
+
+  villageFocusTimeline?.kill();
+  const duration=reducedMotion?0:1;
+  villageFocusTimeline=gsap.timeline({defaults:{ease:'power3.out'}})
+    .set(villageCinematicUI.bars,{scaleX:0,transformOrigin:'center center'})
+    .set(villageCinematicUI.card,{autoAlpha:0,y:24})
+    .set(villageCinematicUI.exit,{autoAlpha:0,x:-14})
+    .set(villageCinematicUI.landmarks.children,{autoAlpha:0,y:8})
+    .to(villageCinematicUI.bars,{scaleX:1,duration:duration*0.65},0)
+    .to(villageCinematicUI.card,{autoAlpha:1,y:0,duration:duration*0.75},duration*0.42)
+    .to(villageCinematicUI.exit,{autoAlpha:1,x:0,duration:duration*0.55},duration*0.5)
+    .to(villageCinematicUI.landmarks.children,{autoAlpha:1,y:0,duration:duration*0.38,stagger:duration*0.07},duration*0.72);
+}
+
+function exitVillageFocus(fly=true){
+  const wasFocused=document.body.classList.contains('village-focus');
+  controls.minDistance=92;
+  villageTourState.loc=null; villageTourState.shot=null; villageTourState.index=-1;
+  document.body.removeAttribute('data-landmark-focus');
+  villageCopyTimeline?.kill(); villageCopyTimeline=null;
+  globalThis.CanonicalVillageArt?.blur?.();
+  if(wasFocused){
+    villageFocusTimeline?.kill();
+    const duration=reducedMotion?0:0.4;
+    villageFocusTimeline=gsap.timeline({defaults:{ease:'power2.inOut'},onComplete:()=>{
+      document.body.classList.remove('village-focus');
+      document.body.removeAttribute('data-village-focus');
+      villageCinematicEl.setAttribute('aria-hidden','true');
+    }})
+      .to([villageCinematicUI.card,villageCinematicUI.exit],{autoAlpha:0,y:12,duration},0)
+      .to(villageCinematicUI.bars,{scaleX:0,duration:duration*0.8},0);
+  }
+  if(fly){
+    flyTo(new THREE.Vector3(16,0,2),232,{duration:reducedMotion?0:1.75,elevation:1.23,orbit:0.18,ease:'power3.inOut'});
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
+  }
+}
+
+villageCinematicUI.exit.addEventListener('click',()=>exitVillageFocus(true));
+villageCinematicUI.landmarks.addEventListener('click',event=>{
+  const button=event.target.closest('[data-landmark-index]');
+  if(button) focusVillageLandmark(Number(button.dataset.landmarkIndex));
+});
+villageCinematicUI.overview.addEventListener('click',focusVillageOverview);
+villageCinematicUI.previous.addEventListener('click',()=>focusVillageLandmark(villageTourState.index-1));
+villageCinematicUI.next.addEventListener('click',()=>focusVillageLandmark(villageTourState.index+1));
+window.addEventListener('keydown',event=>{
+  if(!document.body.classList.contains('village-focus')) return;
+  if(event.key==='Escape') exitVillageFocus(true);
+  else if(event.key==='ArrowRight'){ event.preventDefault(); focusVillageLandmark(villageTourState.index+1); }
+  else if(event.key==='ArrowLeft' && villageTourState.index>=0){ event.preventDefault(); focusVillageLandmark(villageTourState.index-1); }
+  else if(event.key==='Home'){ event.preventDefault(); focusVillageOverview(); }
+});
 const discoveryProgressEl = $('#discovery-progress');
 const discoveryCountEl = $('#discovery-count');
 const discoveryRankEl = $('#discovery-rank');
@@ -319,7 +488,22 @@ function selectLocation(id, fly=false){
   });
   moveStepCursor(_activeStep);
 
-  if(fly){ flyTo(new THREE.Vector3(loc.x, 0, -loc.z)); leafBurst(loc.x, -loc.z); try{ history.replaceState(null,'','#loc='+id); }catch(_){} }
+  if(fly){
+    // Major villages and authored secondary landmarks use their own readable shot.
+    // Unauthored route stops keep the current zoom so navigation remains predictable.
+    const villageShot = loc.kind === 'major' ? globalThis.CanonicalVillageArt?.focus(id) : null;
+    const locationShot = villageShot || loc.camera || null;
+    const focusDistance = locationShot?.distance ?? (loc.kind === 'major' ? 98 : undefined);
+    if(villageShot){
+      enterVillageFocus(loc,villageShot);
+    } else {
+      exitVillageFocus(false);
+      if(locationShot) controls.minDistance=Math.max(18,focusDistance*0.48);
+    }
+    flyTo(new THREE.Vector3(loc.x, locationShot?.targetY ?? 0, -loc.z), focusDistance, locationShot || {});
+    leafBurst(loc.x, -loc.z);
+    try{ history.replaceState(null,'','#loc='+id); }catch(_){}
+  }
 
   // dossier crossfade: fade content out, swap, fade in
   const fillDossier = ()=>{
@@ -365,14 +549,28 @@ function selectLocation(id, fly=false){
 /* ---------- camera fly ---------- */
 
 let flyAnim = null;
-function flyTo(targetPos, dist){
+let flyTimeline = null;
+function flyTo(targetPos, dist, options={}){
   const endTarget = targetPos.clone();
   const distance = dist ?? camera.position.distanceTo(controls.target);
-  const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
-  const endPos = endTarget.clone().add(dir.multiplyScalar(distance));
+  const dir = new THREE.Vector3();
+  if(Number.isFinite(options?.elevation)){
+    const elevation=THREE.MathUtils.clamp(options.elevation,0.08,Math.PI*0.49);
+    const orbit=options.orbit ?? 0;
+    const horizontal=Math.cos(elevation)*distance;
+    dir.set(Math.sin(orbit)*horizontal,Math.sin(elevation)*distance,Math.cos(orbit)*horizontal);
+  } else {
+    dir.subVectors(camera.position,controls.target).normalize().multiplyScalar(distance);
+    if(options?.azimuth) dir.applyAxisAngle(new THREE.Vector3(0,1,0),options.azimuth);
+  }
+  const endPos = endTarget.clone().add(dir);
   flyAnim = null;                         // legacy rAF path retired — GSAP drives the camera now
-  gsap.to(camera.position, {x:endPos.x, y:endPos.y, z:endPos.z, duration:1.1, ease:'power3.inOut', overwrite:'auto'});
-  gsap.to(controls.target, {x:endTarget.x, y:endTarget.y, z:endTarget.z, duration:1.1, ease:'power3.inOut', overwrite:'auto'});
+  flyTimeline?.kill();
+  const duration=reducedMotion?0:(options?.duration ?? 1.1), ease=options?.ease ?? 'power3.inOut';
+  flyTimeline=gsap.timeline({defaults:{duration,ease,overwrite:'auto'}})
+    .to(camera.position,{x:endPos.x,y:endPos.y,z:endPos.z},0)
+    .to(controls.target,{x:endTarget.x,y:endTarget.y,z:endTarget.z},0);
+  return flyTimeline;
 }
 
 /* ---------- tooltip ---------- */
@@ -416,6 +614,7 @@ function showBijuuToast(b, no){
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 canvas.addEventListener('click', e=>{
+  if(document.body.classList.contains('village-focus')) return;
   const r = canvas.getBoundingClientRect();
   ndc.x = ((e.clientX - r.left)/r.width)*2 - 1;
   ndc.y = -((e.clientY - r.top)/r.height)*2 + 1;
@@ -426,11 +625,11 @@ canvas.addEventListener('click', e=>{
     return;
   }
   // bijū chibi click → zoom in + name toast
-  const bHits = ray.intersectObjects(_bijuu.map(b=>b.m), true);
+  const bHits = ray.intersectObjects(_bijuu.flatMap(b=>[b.m,b.overviewProxy].filter(Boolean)), true);
   if(bHits.length){
     let o = bHits[0].object;
-    while(o && !_bijuu.some(b=>b.m===o)) o = o.parent;
-    const hit = _bijuu.find(b=>b.m===o);
+    while(o && !_bijuu.some(b=>b.m===o||b.overviewProxy===o)) o = o.parent;
+    const hit = _bijuu.find(b=>b.m===o||b.overviewProxy===o);
     if(hit){ window._lastBijuu = hit; flyTo(hit.m.position.clone(), 24); showBijuuToast(hit, hit.no); fireBijudama(hit); questFound(hit.no); return; }
   }
   // Akatsuki cloud click → open that battle-site dossier
@@ -461,6 +660,7 @@ function phaseFlash(){
 }
 function applyPhase(p){
   currentPhase = p;
+  window.dispatchEvent(new CustomEvent('naruto:phase-selected', { detail: { phase:p } }));
   try{ localStorage.setItem('naruto.phase', p); }catch(_){}
   phaseFlash();
   playShunshin();
@@ -514,7 +714,7 @@ $('#btn-play').addEventListener('click', ()=>{
   if(activeRoute) startRouteAnim();
 });
 $('#btn-recenter').addEventListener('click', ()=>{
-  flyTo(new THREE.Vector3(0,0,0), 110);
+  exitVillageFocus(true);
 });
 const btnLabels = $('#btn-labels');
 let labelsOn = true;
@@ -635,7 +835,9 @@ function capturePhoto(){
 // deep-link: open #loc=<id> on load (shareable URL)
 (function initHashLink(){
   const m = (location.hash||'').match(/loc=([\w-]+)/);
-  if(m && LOCATIONS.some(l=>l.id===m[1])) setTimeout(()=> selectLocation(m[1], true), 900);
+  // The render loop consumes this only after every chunk has loaded and the
+  // opening camera sweep has finished.
+  globalThis.__initialMapLocation = m && LOCATIONS.some(l=>l.id===m[1]) ? m[1] : '';
 })();
 
 const routeProgressEl = document.getElementById('route-progress');
@@ -802,6 +1004,9 @@ function resize(){
   labelRenderer.setSize(w, h);
   if(composer) composer.setSize(w, h);
   camera.aspect = w/h;
+  // Preserve the complete atlas composition on squarer screens instead of
+  // cropping both continents as a fixed perspective FOV would do.
+  camera.fov = THREE.MathUtils.clamp(26 + (1.5 - camera.aspect) * 16, 26, 35);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -1021,9 +1226,15 @@ function tickDistCounter(){
 const dayColor = new THREE.Color(0xfff5dc);
 const duskColor = new THREE.Color(0xffd4a0);
 const nightColor = new THREE.Color(0xc0d0e8);
-const bgDay = new THREE.Color(PALETTE.bg);
-const bgDusk = new THREE.Color(0xe8d4b8);
-const bgNight = new THREE.Color(0xd0d8e6);
+const bgDay = new THREE.Color(0x9bc8d6);
+const bgDusk = new THREE.Color(0x564f5c);
+const bgNight = new THREE.Color(0x01050c);
+const waterDay = new THREE.Color(0x07566a);
+const waterDusk = new THREE.Color(0x07313d);
+const waterNight = new THREE.Color(0x010812);
+const _cycleHemiColor = new THREE.Color();
+const _cycleBackgroundColor = new THREE.Color();
+const _cycleWaterColor = new THREE.Color();
 
 let nightLevel = 0;  // 0 = day … 1 = deep night (drives lamps / moonlight / beacons)
 function tickDayNight(t){
@@ -1043,18 +1254,18 @@ function tickDayNight(t){
     // day
     hemiColor = dayColor;
     bgColor = bgDay;
-    sun.intensity = 1.15;
+    sun.intensity = 1.35;
   } else if(cycle < 0.45){
     // dusk transition
     const k = (cycle - 0.33) / 0.12;
-    hemiColor = dayColor.clone().lerp(duskColor, k);
-    bgColor = bgDay.clone().lerp(bgDusk, k);
-    sun.intensity = 1.15 - k * 0.35;
+    hemiColor = _cycleHemiColor.copy(dayColor).lerp(duskColor, k);
+    bgColor = _cycleBackgroundColor.copy(bgDay).lerp(bgDusk, k);
+    sun.intensity = 1.35 - k * 0.45;
   } else if(cycle < 0.55){
     // dusk → night
     const k = (cycle - 0.45) / 0.10;
-    hemiColor = duskColor.clone().lerp(nightColor, k);
-    bgColor = bgDusk.clone().lerp(bgNight, k);
+    hemiColor = _cycleHemiColor.copy(duskColor).lerp(nightColor, k);
+    bgColor = _cycleBackgroundColor.copy(bgDusk).lerp(bgNight, k);
     sun.intensity = 0.8 - k * 0.3;
   } else if(cycle < 0.78){
     // night
@@ -1064,31 +1275,37 @@ function tickDayNight(t){
   } else {
     // dawn → day
     const k = (cycle - 0.78) / 0.22;
-    hemiColor = nightColor.clone().lerp(dayColor, k);
-    bgColor = bgNight.clone().lerp(bgDay, k);
-    sun.intensity = 0.5 + k * 0.65;
+    hemiColor = _cycleHemiColor.copy(nightColor).lerp(dayColor, k);
+    bgColor = _cycleBackgroundColor.copy(bgNight).lerp(bgDay, k);
+    sun.intensity = 0.5 + k * 0.85;
   }
   hemiLight.color.copy(hemiColor);
   scene.background.copy(bgColor);
   scene.fog.color.copy(bgColor);
+  // A distant atlas camera used to sit inside almost half a screen of pale fog,
+  // bleaching every biome into the same cyan. Pull the fog curtain behind the
+  // map at overview scale, then bring it closer again for cinematic fly-ins.
+  const overviewFog = THREE.MathUtils.smoothstep(camera.position.y, 82, 205);
+  scene.fog.near = THREE.MathUtils.lerp(108, 205, overviewFog);
+  scene.fog.far = THREE.MathUtils.lerp(330, 520, overviewFog);
   // sync water tint with day/night
-  const waterDay = new THREE.Color(0x6ec4d4);
-  const waterNight = new THREE.Color(0x3a6878);
-  const waterDusk = new THREE.Color(0x8aaa98);
-  let wCol;
-  if(cycle < 0.33) wCol = waterDay;
-  else if(cycle < 0.45){ const k=(cycle-0.33)/0.12; wCol = waterDay.clone().lerp(waterDusk, k); }
-  else if(cycle < 0.55){ const k=(cycle-0.45)/0.10; wCol = waterDusk.clone().lerp(waterNight, k); }
-  else if(cycle < 0.78) wCol = waterNight;
-  else { const k=(cycle-0.78)/0.22; wCol = waterNight.clone().lerp(waterDay, k); }
-  waterMat.uniforms.uShallow.value.copy(wCol);
-  waterMat.uniforms.uDeep.value.copy(wCol.clone().multiplyScalar(0.65));
+  if(cycle < 0.33) _cycleWaterColor.copy(waterDay);
+  else if(cycle < 0.45){ const k=(cycle-0.33)/0.12; _cycleWaterColor.copy(waterDay).lerp(waterDusk, k); }
+  else if(cycle < 0.55){ const k=(cycle-0.45)/0.10; _cycleWaterColor.copy(waterDusk).lerp(waterNight, k); }
+  else if(cycle < 0.78) _cycleWaterColor.copy(waterNight);
+  else { const k=(cycle-0.78)/0.22; _cycleWaterColor.copy(waterNight).lerp(waterDay, k); }
+  waterMat.uniforms.uShallow.value.copy(_cycleWaterColor);
+  waterMat.uniforms.uDeep.value.copy(_cycleWaterColor).multiplyScalar(0.26);
   waterMat.uniforms.uNight.value = nightLevel;
   // sky dome — lerp day↔night, warm band peaks mid-transition (dusk + dawn)
   skyMat.uniforms.uZen.value.copy(SKY_DAY.zen).lerp(SKY_NGT.zen, nightLevel);
+  skyMat.uniforms.uMid.value.copy(SKY_DAY.mid).lerp(SKY_NGT.mid, nightLevel);
   skyMat.uniforms.uHor.value.copy(SKY_DAY.hor).lerp(SKY_NGT.hor, nightLevel);
   skyMat.uniforms.uWarm.value = Math.pow(Math.sin(Math.PI * Math.min(1, nightLevel)), 2);
   skyMat.uniforms.uSunI.value = 1 - nightLevel;
+  skyMat.uniforms.uNight.value = nightLevel;
+  waterMat.uniforms.uSkyZen.value.copy(skyMat.uniforms.uZen.value);
+  waterMat.uniforms.uSkyHor.value.copy(skyMat.uniforms.uHor.value);
 }
 
 /* ---------- night life: village lamps · battle beacons · moonlit monuments ---------- */
@@ -1164,6 +1381,13 @@ if(passiveMotionEnabled) scene.add(shootStar);
 let _shootT = 3+Math.random()*6, _shootDur = 0;
 function tickSky(t, dt){
   starMat.opacity = nightLevel * 0.8;
+  stars.position.copy(camera.position);
+  moon.position.copy(camera.position).addScaledVector(SKY_MOON_DIR, 350);
+  moonHalo.position.copy(moon.position);
+  const moonVisibility = Math.min(1, Math.max(0, (nightLevel - 0.08) / 0.48));
+  moon.material.opacity = moonVisibility;
+  moonHalo.material.opacity = moonVisibility * 0.26;
+  moon.visible = moonHalo.visible = moonVisibility > 0.01;
   if(!passiveMotionEnabled) return;
   if(nightLevel > 0.6 && _shootDur <= 0){
     _shootT -= dt;
@@ -1423,10 +1647,10 @@ recBtn.addEventListener('click', ()=>{
 });
 
 /* ---------- manual day/night override ---------- */
-let dayNightMode = 'auto'; // 'auto' | 'day' | 'night'
+let dayNightMode = 'day'; // stable illustrated-atlas lighting; controls can still cycle modes
 const daynightBtn = document.createElement('button');
 daynightBtn.id = 'daynight-btn';
-daynightBtn.textContent = '🔄 Cycle';
+daynightBtn.textContent = '☀ Jour';
 daynightBtn.setAttribute('aria-label', 'Basculer jour / nuit');
 daynightBtn.style.cssText = 'position:fixed;left:466px;top:18px;z-index:67;padding:7px 13px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)';
 document.body.appendChild(daynightBtn);

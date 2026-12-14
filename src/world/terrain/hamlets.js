@@ -1,14 +1,13 @@
 /* The two waterfalls and the small settlements of the forests. */
 import * as THREE from 'three';
+import { ground } from '../environment/ground.js';
+import { place } from '../places/kit.js';
+import { buildHamlet } from '../places/wayside.js';
 
-export function buildTerrainHamlets({ stage, land }) {
+export function buildTerrainHamlets({ stage }) {
 const {
   scene,
 } = stage;
-const {
-  mist,
-} = land;
-
 
 const ATLAS_WATERFALL_MATERIALS={
   water:new THREE.MeshStandardMaterial({
@@ -16,12 +15,12 @@ const ATLAS_WATERFALL_MATERIALS={
     transparent:true,opacity:0.82,side:THREE.DoubleSide,roughness:0.48,
     depthWrite:false,vertexColors:true,
   }),
-  pool:new THREE.MeshStandardMaterial({color:0x3e8588,transparent:true,opacity:0.7,roughness:0.5,depthWrite:false}),
+  pool:new THREE.MeshStandardMaterial({color:0x3fa8cc,transparent:true,opacity:0.88,roughness:0.5,depthWrite:false}),
   foam:new THREE.MeshStandardMaterial({color:0xd8e3d9,transparent:true,opacity:0.76,roughness:0.92,depthWrite:false}),
   mist:new THREE.MeshBasicMaterial({color:0xdce5df,transparent:true,opacity:0.22,depthWrite:false,side:THREE.DoubleSide}),
-  mountainRock:new THREE.MeshStandardMaterial({color:0x555c59,roughness:1,flatShading:true}),
-  forestRock:new THREE.MeshStandardMaterial({color:0x596052,roughness:1,flatShading:true}),
-  moss:new THREE.MeshStandardMaterial({color:0x425f3b,roughness:1,flatShading:true}),
+  mountainRock:new THREE.MeshStandardMaterial({color:0x9a9488,roughness:1,flatShading:true}),
+  forestRock:new THREE.MeshStandardMaterial({color:0x8f9a74,roughness:1,flatShading:true}),
+  moss:new THREE.MeshStandardMaterial({color:0x6fae48,roughness:1,flatShading:true}),
 };
 
 function makeAtlasWaterRibbon(width,height,seed=0){
@@ -29,7 +28,7 @@ function makeAtlasWaterRibbon(width,height,seed=0){
   const positions=geometry.getAttribute('position');
   const uvs=geometry.getAttribute('uv');
   const colors=new Float32Array(positions.count*3);
-  const pale=new THREE.Color(0xb8d8d3),deep=new THREE.Color(0x4b969d),pigment=new THREE.Color();
+  const pale=new THREE.Color(0xf0fbff),deep=new THREE.Color(0x5fbfdc),pigment=new THREE.Color();
   for(let i=0;i<positions.count;i++){
     const u=uvs.getX(i),v=uvs.getY(i);
     const taper=0.74+v*0.26;
@@ -105,44 +104,18 @@ function makeAtlasWaterfall(cx, cy, height=4, style='mountain'){
 
   group.name=`Atlas waterfall - ${style}`;
   group.userData.waterfallStyle=style;
-  group.position.set(cx,0,-cy);
+  // The plunge pool is modelled at 1.66: it comes to lie on the ground there.
+  group.position.set(cx,ground.heightAt(cx,-cy)-1.5,-cy);
   return group;
 }
 
-function makeAtlasSettlement(cx,cy,opts={}){
-  const count=opts.count ?? 18;
-  const scale=opts.scale ?? 1;
-  const group=new THREE.Group();
-  group.position.set(cx,0,-cy);
-  const bodyMat=new THREE.MeshStandardMaterial({color:opts.wall ?? 0xbda777,roughness:0.95});
-  const roofMat=new THREE.MeshStandardMaterial({color:opts.roof ?? 0x744a32,roughness:0.9,flatShading:true});
-  const bodies=new THREE.InstancedMesh(new THREE.BoxGeometry(0.58,0.5,0.52),bodyMat,count);
-  const roofs=new THREE.InstancedMesh(new THREE.ConeGeometry(0.48,0.5,4),roofMat,count);
-  const d=new THREE.Object3D();
-  const baseY=opts.height ?? 2.25;
-  for(let i=0;i<count;i++){
-    const a=(i/count)*Math.PI*2+(i%3)*0.23;
-    const ring=0.8+Math.floor(i/6)*0.78+(i%2)*0.18;
-    const x=Math.cos(a)*ring, z=Math.sin(a)*ring*0.72;
-    const s=(0.7+((i*37)%10)/22)*scale;
-    d.position.set(x,baseY,z); d.rotation.set(0,a+Math.PI/4,0); d.scale.setScalar(s); d.updateMatrix();
-    bodies.setMatrixAt(i,d.matrix);
-    d.position.y=baseY+0.48*s; d.rotation.y=a+Math.PI/4; d.updateMatrix();
-    roofs.setMatrixAt(i,d.matrix);
-  }
-  bodies.instanceMatrix.needsUpdate=true;
-  roofs.instanceMatrix.needsUpdate=true;
-  bodies.castShadow=roofs.castShadow=true;
-  bodies.receiveShadow=true;
-  group.add(bodies,roofs);
-  return group;
-}
 scene.add(makeAtlasWaterfall(19, 37, 5.2, 'mountain'));
 scene.add(makeAtlasWaterfall(32, -39, 4.2, 'forest'));
-scene.add(makeAtlasSettlement(20,3,{count:12,scale:0.72,height:2.45,roof:0x3f5034}));
-scene.add(makeAtlasSettlement(74,8,{count:20,scale:0.78,height:2.8,roof:0x48602d}));
-scene.add(makeAtlasSettlement(92,4,{count:14,scale:0.72,height:2.45,roof:0x5d3e2b}));
-scene.add(makeAtlasSettlement(-7,-38,{count:14,scale:0.7,height:2.35,roof:0x70452d}));
-scene.add(makeAtlasSettlement(8,-56,{count:16,scale:0.74,height:2.35,roof:0x6a412c}));
-scene.add(makeAtlasSettlement(31,-48,{count:10,scale:0.68,height:2.7,roof:0x4c4240,wall:0xc9c3ae}));
+// x, map y, houses, size, roof, and what sets one apart
+[
+  [20,3,12,0.9,0x4f8a5a],[74,8,18,1,0x5c8c3a],[92,4,13,0.92,0xb0603a],
+  [-3.5,-38,13,0.9,0xc06a3c],[8,-56,15,0.95,0x3f84a0],[31,-48,10,0.86,0x5a6e94,{wall:0xf2f4f6,snow:true}],
+].forEach(([x,y,count,scale,roof,more],index)=>{
+  buildHamlet(place(scene,`Atlas hamlet ${index+1}`,x,-y,0),{count,scale,roof,seed:index*13+5,...more});
+});
 }

@@ -1,11 +1,16 @@
 /* The painted river and road networks. */
 import * as THREE from 'three';
-import { ATLAS_RIVER_PATHS, ATLAS_ROAD_PATHS } from '../../data/atlas-layout.js';
+import { ATLAS_RIVER_PATHS, ATLAS_ROAD_PATHS, inVillage } from '../../data/atlas-layout.js';
+import { NarutoKonohaPlan } from '../../data/konoha-plan.js';
+import { ground } from '../environment/ground.js';
 
 export function buildTerrainWaterways({ stage }) {
 const {
   scene,
 } = stage;
+// How high a river, a road or a bridge deck lies: just over the ground, and
+// down with Konoha's own level inside its walls.
+const lie=(x,z,lift)=>NarutoKonohaPlan.settle(x,z,ground.heightAt(x,z)+lift,lift);
 
 
 // Illustrated cartography details: rivers and roads read clearly from the
@@ -17,18 +22,17 @@ const ATLAS_RIVER_MATERIAL=new THREE.MeshStandardMaterial({
 ATLAS_RIVER_MATERIAL.name='Pigment river and bank material';
 
 function makeAtlasRiver(points,opts={}){
-  const height=opts.height??1.78;
   const baseWidth=opts.width??0.42;
-  const curve=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,height,-y)),false,'centripetal',0.45);
+  const curve=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,0,-y)),false,'centripetal',0.45);
   const segments=Math.max(48,points.length*18);
   const columns=[-0.64,-0.48,0,0.48,0.64];
   const positions=new Float32Array((segments+1)*columns.length*3);
   const colors=new Float32Array((segments+1)*columns.length*3);
   const indices=[];
-  const bankColor=new THREE.Color(opts.bankColor??0x686f5a);
-  const edgeColor=new THREE.Color(opts.edgeColor??0x3d7475);
-  const deepColor=new THREE.Color(opts.deepColor??0x326a70);
-  const glintColor=new THREE.Color(opts.glintColor??0x79a9a5);
+  const bankColor=new THREE.Color(opts.bankColor??0xd9c58c);
+  const edgeColor=new THREE.Color(opts.edgeColor??0x9fe0e8);
+  const deepColor=new THREE.Color(opts.deepColor??0x3a9ec6);
+  const glintColor=new THREE.Color(opts.glintColor??0x9adcf0);
   const point=new THREE.Vector3(),tangent=new THREE.Vector3(),side=new THREE.Vector3(),pigment=new THREE.Color();
   for(let i=0;i<=segments;i++){
     const t=i/segments;
@@ -38,14 +42,14 @@ function makeAtlasRiver(points,opts={}){
     columns.forEach((column,columnIndex)=>{
       const index=(i*columns.length+columnIndex)*3;
       positions[index]=point.x+side.x*column*width;
-      positions[index+1]=point.y+(columnIndex===2?0.025:columnIndex===0||columnIndex===4?-0.012:0.008);
       positions[index+2]=point.z+side.z*column*width;
+      positions[index+1]=lie(positions[index],positions[index+2],0.07)+(columnIndex===2?0.025:columnIndex===0||columnIndex===4?-0.012:0.008);
       if(columnIndex===0||columnIndex===4) pigment.copy(bankColor);
       else if(columnIndex===1||columnIndex===3) pigment.copy(edgeColor);
       else pigment.copy(deepColor).lerp(glintColor,0.42+Math.sin(t*29)*0.12);
       colors[index]=pigment.r; colors[index+1]=pigment.g; colors[index+2]=pigment.b;
     });
-    if(i<segments){
+    if(i<segments&&!inVillage(point.x,point.z)){
       const a=i*columns.length,b=(i+1)*columns.length;
       for(let strip=0;strip<columns.length-1;strip++) indices.push(a+strip,b+strip,a+strip+1,b+strip,b+strip+1,a+strip+1);
     }
@@ -56,20 +60,20 @@ function makeAtlasRiver(points,opts={}){
   geometry.setIndex(indices); geometry.computeVertexNormals(); geometry.computeBoundingSphere();
   const river=new THREE.Mesh(geometry,ATLAS_RIVER_MATERIAL);
   river.name='Painterly continental river'; river.receiveShadow=true; river.renderOrder=1;
-  river.userData.curve=curve; river.userData.width=baseWidth; river.userData.height=height;
+  river.userData.curve=curve; river.userData.width=baseWidth;
   return river;
 }
 
 function makeRiverSandbars(rivers){
   const transforms=[];
   rivers.forEach((river,riverIndex)=>{
-    const {curve,width,height}=river.userData;
+    const {curve,width}=river.userData;
     const count=Math.max(1,Math.floor(curve.getLength()/14));
     for(let i=1;i<=count;i++){
       if((i+riverIndex)%3===0) continue;
       const t=i/(count+1);
       const point=curve.getPointAt(t),tangent=curve.getTangentAt(t);
-      transforms.push({point,tangent,width:width*(0.65+t*0.35),height,variant:(i*5+riverIndex*3)%5});
+      transforms.push({point,tangent,width:width*(0.65+t*0.35),variant:(i*5+riverIndex*3)%5});
     }
   });
   const material=new THREE.MeshStandardMaterial({color:0xb6a476,roughness:1,flatShading:true});
@@ -77,9 +81,10 @@ function makeRiverSandbars(rivers){
   const sandbars=new THREE.InstancedMesh(new THREE.CircleGeometry(0.24,12),material,transforms.length);
   const dummy=new THREE.Object3D();
   transforms.forEach((item,index)=>{
-    dummy.position.copy(item.point); dummy.position.y=item.height+0.035;
+    dummy.position.copy(item.point); dummy.position.y=lie(item.point.x,item.point.z,0.07)+0.035;
     dummy.rotation.set(-Math.PI/2,0,-Math.atan2(item.tangent.z,item.tangent.x));
     dummy.scale.set(item.width*(0.9+item.variant*0.08),0.26+item.variant*0.035,1);
+    if(inVillage(item.point.x,item.point.z)) dummy.scale.setScalar(0);
     dummy.updateMatrix(); sandbars.setMatrixAt(index,dummy.matrix);
   });
   sandbars.instanceMatrix.needsUpdate=true;
@@ -88,15 +93,14 @@ function makeRiverSandbars(rivers){
 }
 
 function makeAtlasRoad(points,opts={}){
-  const height=opts.height??1.88;
   const width=opts.width??0.34;
-  const curve=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,height,-y)));
+  const curve=new THREE.CatmullRomCurve3(points.map(([x,y])=>new THREE.Vector3(x,0,-y)));
   const segments=Math.max(36,points.length*18);
   const positions=new Float32Array((segments+1)*9);
   const colors=new Float32Array((segments+1)*9);
   const indices=[];
-  const centerColor=new THREE.Color(opts.color??0xb9945d);
-  const edgeColor=new THREE.Color(opts.edgeColor??0x765735);
+  const centerColor=new THREE.Color(opts.color??0xefd69a);
+  const edgeColor=new THREE.Color(opts.edgeColor??0xc29a62);
   const point=new THREE.Vector3(),tangent=new THREE.Vector3(),side=new THREE.Vector3();
   for(let i=0;i<=segments;i++){
     const t=i/segments;
@@ -106,12 +110,12 @@ function makeAtlasRoad(points,opts={}){
       const offset=(column-1)*width*0.5;
       const index=(i*3+column)*3;
       positions[index]=point.x+side.x*offset;
-      positions[index+1]=point.y+(column===1?0.022:0);
       positions[index+2]=point.z+side.z*offset;
+      positions[index+1]=lie(positions[index],positions[index+2],0.11)+(column===1?0.022:0);
       const pigment=column===1?centerColor:edgeColor;
       colors[index]=pigment.r; colors[index+1]=pigment.g; colors[index+2]=pigment.b;
     }
-    if(i<segments){
+    if(i<segments&&!inVillage(point.x,point.z)){
       const a=i*3,b=(i+1)*3;
       indices.push(a,b,a+1,b,b+1,a+1,a+1,b+1,a+2,b+1,b+2,a+2);
     }
@@ -153,8 +157,9 @@ function makeRoadMilestones(roads){
   const milestones=new THREE.InstancedMesh(new THREE.BoxGeometry(0.32,0.12,0.16),material,transforms.length);
   const dummy=new THREE.Object3D();
   transforms.forEach((item,index)=>{
-    dummy.position.copy(item.position); dummy.position.y+=0.08;
-    dummy.rotation.set(0,item.rotation,0); dummy.scale.setScalar(item.scale); dummy.updateMatrix();
+    dummy.position.copy(item.position);
+    dummy.position.y=lie(dummy.position.x,dummy.position.z,0.11)+0.06;
+    dummy.rotation.set(0,item.rotation,0); dummy.scale.setScalar(inVillage(dummy.position.x,dummy.position.z)?0:item.scale); dummy.updateMatrix();
     milestones.setMatrixAt(index,dummy.matrix);
   });
   milestones.instanceMatrix.needsUpdate=true;
@@ -253,7 +258,8 @@ function makeAtlasBridge(cx, cy, rotation=0, scale=1, style='timber'){
 
   group.name=`Atlas bridge - ${style}`;
   group.userData.bridgeStyle=style;
-  group.position.set(cx,0,-cy);
+  // Decks are modelled at 2.05 and stand a little over the ground there.
+  group.position.set(cx,lie(cx,-cy,0.34)-2.05,-cy);
   group.rotation.y=rotation;
   return group;
 }
@@ -263,8 +269,8 @@ function makeAtlasBridge(cx, cy, rotation=0, scale=1, style='timber'){
 const atlasRiverNetwork=new THREE.Group(); atlasRiverNetwork.name='Atlas painterly river network';
 const atlasRivers=ATLAS_RIVER_PATHS.map((points,index)=>makeAtlasRiver(points,{
   width:index<2?0.48:0.42,
-  bankColor:index===2||index===3?0x66705e:0x716d58,
-  edgeColor:index>=4?0x497879:0x3d7475,
+  bankColor:index===2||index===3?0xcbc690:0xd9c58c,
+  edgeColor:index>=4?0xb4eaf0:0x9fe0e8,
 }));
 atlasRiverNetwork.add(...atlasRivers,makeRiverSandbars(atlasRivers)); scene.add(atlasRiverNetwork);
 globalThis.AtlasRiverNetwork=Object.freeze({group:atlasRiverNetwork,rivers:atlasRivers,sandbars:atlasRiverNetwork.getObjectByName('Instanced river sandbars')});
@@ -273,7 +279,7 @@ globalThis.AtlasRiverNetwork=Object.freeze({group:atlasRiverNetwork,rivers:atlas
 // not glowing tubes, so the road network reads as part of the terrain.
 const atlasRoadNetwork=new THREE.Group(); atlasRoadNetwork.name='Atlas road and pilgrimage network';
 const atlasRoads=ATLAS_ROAD_PATHS.map((points,index)=>makeAtlasRoad(points,{
-  width:index===5?0.42:0.34,height:1.88,color:index===6?0xb8a27d:0xbd955d,edgeColor:index===6?0x68665d:0x765735,opacity:0.92,
+  width:index===5?0.42:0.34,color:index===6?0xe2d3ae:0xefd69a,edgeColor:index===6?0xa8a290:0xc29a62,opacity:0.95,
 }));
 atlasRoadNetwork.add(...atlasRoads,makeRoadMilestones(atlasRoads)); scene.add(atlasRoadNetwork);
 globalThis.AtlasRoadNetwork=Object.freeze({group:atlasRoadNetwork,roads:atlasRoads,milestones:atlasRoadNetwork.getObjectByName('Instanced roadside milestones')});
@@ -281,7 +287,7 @@ globalThis.AtlasRoadNetwork=Object.freeze({group:atlasRoadNetwork,roads:atlasRoa
   scene.add(makeAtlasBridge(-39, 6, -0.55, 0.85, 'earth'));
   scene.add(makeAtlasBridge(-13, 7, 0.12, 0.8, 'fire'));
   scene.add(makeAtlasBridge(-24, -16, -0.42, 0.82, 'wind'));
-  scene.add(makeAtlasBridge(34, 20, -0.48, 0.78, 'lightning'));
+  scene.add(makeAtlasBridge(26.5, 23, -1.85, 0.78, 'lightning'));
   scene.add(makeAtlasBridge(82, 10, -0.52, 0.84, 'bamboo'));
   scene.add(makeAtlasBridge(-7.5, -41, 0.1, 0.72, 'rope'));
 }

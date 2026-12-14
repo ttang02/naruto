@@ -8,13 +8,15 @@ import { LOCATIONS, ROUTES } from '../data/world.js';
 import { NarutoMediaPolicy } from './media-policy.js';
 import { dayNight } from '../core/day-night.js';
 import { journeyState } from '../core/journey-state.js';
+import { place } from '../world/places/kit.js';
+import { buildMyoboku, buildRyuchi, buildShikkotsu, buildFireTemple, buildHideout } from '../world/places/sanctuaries.js';
 
 export function buildWorldEffects({ stage, terrain, actors, ui }) {
 const {
-  _bijuu, _softTex, passiveMotionEnabled, scene, skyDome, water,
+  _bijuu, passiveMotionEnabled, scene, skyDome, water,
 } = stage;
 const {
-  konohaVillage, mist, mist2, mistMat,
+  konohaVillage, mist2, mistMat,
 } = terrain;
 const {
   emitBurst, naruto, sasuke, SASUKE_LAG, triggerShake,
@@ -767,126 +769,13 @@ document.body.appendChild(encBtn);
 /* ====================== ICONIC LANDMARKS ====================== */
 const landmarkGroup = new THREE.Group(); scene.add(landmarkGroup);
 
-// Mont Myōboku — giant toad, sacred oil pool, mushroom rocks, toad elders
-function makeMyoboku(){
-  const g = new THREE.Group();
-  const rockM = new THREE.MeshStandardMaterial({color:0x7a8a5a, roughness:1, flatShading:true});
-  const toadM = new THREE.MeshStandardMaterial({color:0xb5532e, roughness:0.8});
-  const toadBelly = new THREE.MeshStandardMaterial({color:0xe0c27a, roughness:0.8});
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(3.6,16,12,0,Math.PI*2,0,Math.PI/2), rockM));
-  // giant toad (Gamabunta-like)
-  const toad = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1.8,16,12), toadM); body.scale.set(1.2,0.9,1.1); body.position.y=1.4; toad.add(body);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(1.4,14,10), toadBelly); belly.scale.set(1.1,0.7,0.9); belly.position.set(0,0.9,0.7); toad.add(belly);
-  for(const sx of [-0.8,0.8]){
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.5,12,10), new THREE.MeshStandardMaterial({color:0xf4e9c0})); eye.position.set(sx,2.7,0.5); toad.add(eye);
-    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.2,8,6), new THREE.MeshStandardMaterial({color:0x161616})); pup.position.set(sx,2.7,0.9); toad.add(pup);
-  }
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(2.6,0.16,0.3), new THREE.MeshStandardMaterial({color:0x6e2f1a})); mouth.position.set(0,1.0,1.55); toad.add(mouth);
-  toad.position.set(0,0.4,0); g.add(toad);
-  // two toad elders (Fukasaku green / Shima purple)
-  [[-2.6,0x6a8a3a],[2.6,0x9a6aa0]].forEach(([ex,c])=>{
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.5,12,9), new THREE.MeshStandardMaterial({color:c, roughness:0.8}));
-    e.scale.set(1,0.85,1); e.position.set(ex,0.7,2.4); g.add(e);
-  });
-  // sacred oil pool (amber, glowing)
-  const oil = new THREE.Mesh(new THREE.CircleGeometry(2.0,28), new THREE.MeshStandardMaterial({color:0xd99a2a, roughness:0.3, metalness:0.2, emissive:0x6a4410, emissiveIntensity:0.4}));
-  oil.rotation.x=-Math.PI/2; oil.position.set(-3.5,0.06,2.2); g.add(oil);
-  // mushroom rocks
-  [[4,1.5,2.2],[5.2,-2,1.6],[-4.6,-3,1.8]].forEach(([mx,mz,h])=>{
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.55,h,8), new THREE.MeshStandardMaterial({color:0xe6dcc4, roughness:1})); stem.position.set(mx,h/2,mz); g.add(stem);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.1,14,8,0,Math.PI*2,0,Math.PI/2), new THREE.MeshStandardMaterial({color:0xc0492e, roughness:0.85})); cap.scale.set(1,0.55,1); cap.position.set(mx,h,mz); g.add(cap);
-  });
-  return g;
-}
-// Grotte Ryūchi — dark snake cave, coiled serpent, natural-energy glow
-function makeRyuchi(){
-  const g = new THREE.Group();
-  const darkM = new THREE.MeshStandardMaterial({color:0x3a3640, roughness:1, flatShading:true});
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(4.2,16,12,0,Math.PI*2,0,Math.PI/2), darkM); g.add(dome);
-  // cave mouth (recessed black)
-  const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.6,20), new THREE.MeshBasicMaterial({color:0x05060a}));
-  mouth.position.set(0,1.6,3.9); g.add(mouth);
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(1.7,0.35,8,20,Math.PI), darkM); arch.position.set(0,1.6,3.8); g.add(arch);
-  // coiled serpent (stacked tapering tori) + head
-  const snakeM = new THREE.MeshStandardMaterial({color:0x5a7a4a, roughness:0.6, emissive:0x12200f, emissiveIntensity:0.2});
-  for(let i=0;i<4;i++){ const tr = new THREE.Mesh(new THREE.TorusGeometry(1.5-i*0.32,0.28,8,22), snakeM); tr.rotation.x=Math.PI/2; tr.position.set(2.6,0.4+i*0.5,-1.5); g.add(tr); }
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.5,1.2,8), snakeM); head.rotation.x=-0.5; head.position.set(2.6,2.6,-0.9); g.add(head);
-  // natural-energy glow
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(2.0,16,12), new THREE.MeshBasicMaterial({color:0x6ad06a, transparent:true, opacity:0.12, depthWrite:false, blending:THREE.AdditiveBlending}));
-  glow.position.set(0,2,1); g.add(glow);
-  return g;
-}
-// Forêt de Shikkotsu — misty grove, giant slug
-function makeShikkotsu(){
-  const g = new THREE.Group();
-  const trunkM = new THREE.MeshStandardMaterial({color:0x5a4a38, roughness:1});
-  const folM = new THREE.MeshStandardMaterial({color:0x4a6a64, roughness:1, flatShading:true});
-  [[-3,0,5.5],[3.2,1.5,6],[-1.5,3,5],[4,-2.5,4.5],[-4,2,4.8]].forEach(([tx,tz,h])=>{
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.45,h,7), trunkM); tr.position.set(tx,h/2,tz); g.add(tr);
-    const fol = new THREE.Mesh(new THREE.ConeGeometry(1.6,3,8), folM); fol.position.set(tx,h+0.8,tz); g.add(fol);
-  });
-  // giant slug (Katsuyu) — white body + eye stalks + blue patches
-  const slugM = new THREE.MeshStandardMaterial({color:0xeef0ea, roughness:0.7});
-  const sbody = new THREE.Mesh(new THREE.SphereGeometry(1.6,16,12), slugM); sbody.scale.set(2.0,0.8,1.0); sbody.position.set(0,0.7,0.5); g.add(sbody);
-  for(const sx of [-0.4,0.4]){
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.1,1.0,6), slugM); stalk.position.set(1.6+sx*0.2,1.5,0.9); g.add(stalk);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6), new THREE.MeshStandardMaterial({color:0x2a2a30})); tip.position.set(1.6+sx*0.2,2.0,0.9); g.add(tip);
-  }
-  [[-1.6,0x6aa0c8],[0,0x6aa0c8],[1.0,0x6aa0c8]].forEach(([px,c])=>{ const p=new THREE.Mesh(new THREE.SphereGeometry(0.35,10,8), new THREE.MeshStandardMaterial({color:c, roughness:0.6})); p.scale.set(1,0.4,1); p.position.set(px,1.35,0.5); g.add(p); });
-  // ground mist
-  const mist = new THREE.Mesh(new THREE.CircleGeometry(7,28), new THREE.MeshBasicMaterial({map:_softTex, color:0xd8e4e2, transparent:true, opacity:0.3, depthWrite:false}));
-  mist.rotation.x=-Math.PI/2; mist.position.y=0.5; g.add(mist);
-  return g;
-}
-// Temple du Feu — pagoda + buddha statue + monk pillars
-function makeFireTemple(){
-  const g = new THREE.Group();
-  const stoneM = new THREE.MeshStandardMaterial({color:0xcfc4a8, roughness:0.95});
-  const roofM = new THREE.MeshStandardMaterial({color:0xa83828, roughness:0.8, flatShading:true});
-  const goldM = new THREE.MeshStandardMaterial({color:0xc9a23a, roughness:0.4, metalness:0.5, emissive:0x5a4410, emissiveIntensity:0.2});
-  const tbase = new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.6,0.6,24), stoneM); tbase.position.set(0,0.3,0); g.add(tbase);
-  // 3-tier pagoda
-  let by=0.6;
-  for(let i=0;i<3;i++){
-    const w=2.6-i*0.6;
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(w,1.0,w), new THREE.MeshStandardMaterial({color:0xe6dac0, roughness:0.9})); wall.position.set(-1.8,by+0.5,1.5); g.add(wall);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(w*0.95,0.7,4), roofM); roof.rotation.y=Math.PI/4; roof.position.set(-1.8,by+1.35,1.5); g.add(roof);
-    by += 1.5;
-  }
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22,8,6), goldM); finial.position.set(-1.8,by+0.2,1.5); g.add(finial);
-  // seated buddha statue
-  const bbase = new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.5,0.5,16), stoneM); bbase.position.set(2.2,0.85,-1); g.add(bbase);
-  const bbody = new THREE.Mesh(new THREE.ConeGeometry(1.2,2.0,12), goldM); bbody.position.set(2.2,2.0,-1); g.add(bbody);
-  const bhead = new THREE.Mesh(new THREE.SphereGeometry(0.6,14,12), goldM); bhead.position.set(2.2,3.2,-1); g.add(bhead);
-  // monk pillars (red columns)
-  [[-3.4,3],[3.4,3],[-3.4,-3.2],[3.4,-3.2]].forEach(([px,pz])=>{ const c=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.26,2.4,8), roofM); c.position.set(px,1.5,pz); g.add(c); });
-  return g;
-}
-// Akatsuki hideout — secret boulder cave + red-cloud accents
-function makeAkatsukiHideout(){
-  const g = new THREE.Group();
-  const rockM = new THREE.MeshStandardMaterial({color:0x4e4a52, roughness:1, flatShading:true});
-  const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4,0), rockM); boulder.scale.set(1.3,1.0,1.1); boulder.position.y=1.2; g.add(boulder);
-  const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.9,18), new THREE.MeshBasicMaterial({color:0x04050a})); mouth.position.set(0,1.0,2.0); g.add(mouth);
-  // red cloud accents
-  const redM = new THREE.MeshStandardMaterial({color:0xb02a2a, roughness:0.7, emissive:0x3a0808, emissiveIntensity:0.3});
-  [[-0.8,2.3,1.1],[0.6,2.6,0.9],[1.4,2.2,0.6]].forEach(([cx,cy,cz])=>{ const cl=new THREE.Mesh(new THREE.SphereGeometry(0.45,10,8), redM); cl.position.set(cx,cy,cz); g.add(cl); });
-  return g;
-}
-const _placeLandmark = (mk, wx, wz)=>{
-  const g=mk; g.position.set(wx,1.2,wz); landmarkGroup.add(g);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.4,28),
-    new THREE.MeshBasicMaterial({color:0x1c1812, transparent:true, opacity:0.22, depthWrite:false}));
-  shadow.rotation.x = -Math.PI/2;
-  shadow.position.set(wx, 0.14, wz);
-  landmarkGroup.add(shadow);
-};
-_placeLandmark(makeMyoboku(),   -12, 17);   // location (-12,-17)
-_placeLandmark(makeRyuchi(),    -46, 22);   // location (-46,-22)
-_placeLandmark(makeShikkotsu(), -54, -14);  // location (-54,14)
-_placeLandmark(makeFireTemple(), -9, 11);   // location (-9,-11)
-[[-24,1],[-50,-8],[8,-24]].forEach(([x,z])=>_placeLandmark(makeAkatsukiHideout(), x, z));  // secret Akatsuki caves
+// Each one stands on the ground under its marker; Ryūchi's rises from the sea.
+const _placeLandmark = (name, build, x, z, ...rest) => build(place(landmarkGroup, name, x, z), ...rest);
+_placeLandmark('Mount Myoboku',     buildMyoboku,    -12, 17);
+_placeLandmark('Ryuchi cave',       buildRyuchi,     -46, 22);
+_placeLandmark('Shikkotsu forest',  buildShikkotsu,  -54, -14);
+_placeLandmark('Fire Temple',       buildFireTemple,  -9, 10.5);
+[[-31,4],[-50,-8],[-28,-22]].forEach(([x,z], i)=>_placeLandmark(`Akatsuki hideout ${i+1}`, buildHideout, x, z, 20+i*11));  // secret Akatsuki caves
 
 /* ====================== LIVING OCEAN ====================== */
 const oceanGroup = new THREE.Group();

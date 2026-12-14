@@ -1,7 +1,7 @@
 ﻿const PALETTE = {
   bg: 0x020b13,         // deep atlas blue
-  water: 0x063c48,      // luminous teal wave crests
-  waterDeep: 0x010812,  // midnight ocean
+  water: 0x35aacd,      // the shelf around the coasts
+  waterDeep: 0x1a63a4,  // open sea
   land: 0x9bb978,       // light sage
   landHi: 0xb1cc8a,
   landLow: 0x7d9a5c,

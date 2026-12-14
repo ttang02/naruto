@@ -14,11 +14,15 @@ test('major villages expose close oblique cinematic shots and presentation copy'
   }
   assert.match(source, /elevation:0\.[5-7]/);
   assert.match(source, /presentation:\{eyebrow:/);
-  assert.match(source, /Konoha landmark - Main Gate/);
-  assert.match(source, /Suna landmark - Canyon Gate/);
-  assert.match(source, /Iwa landmark - Suspended Bridge/);
-  assert.match(source, /Kumo landmark - Storm Towers/);
-  assert.match(source, /Kiri landmark - Mist Port/);
+  assert.match(await read('src/world/konoha/village.js'), /Konoha landmark - Main Gate/);
+  for (const [id, name] of [['suna', 'Suna landmark - Canyon Gate'], ['iwa', 'Iwa landmark - Suspended Bridge'],
+    ['kumo', 'Kumo landmark - Storm Towers'], ['kiri', 'Kiri landmark - Mist Port']]) {
+    const village = await read(`src/world/villages/${id}.js`);
+    assert.ok(village.includes(name), `${id} carries ${name}`);
+    // The camera shots look where the village is built.
+    const [, x, z] = village.match(/const CX = (-?[0-9]+), CZ = (-?[0-9]+)/);
+    assert.ok(source.includes(`${id}:{group:${id}Village,center:new THREE.Vector3(${x},1.25,${z})`), `${id} is centred on its camera`);
+  }
   assert.equal((source.match(/description:'/g) || []).length, 15);
   assert.equal((source.match(/target:\[/g) || []).length, 15);
   assert.match(source, /function focusLandmark\(id,index\)/);

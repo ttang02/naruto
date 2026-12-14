@@ -17,7 +17,7 @@ const graph = JSON.parse(execFileSync(
 
 /* Measured as the migration advances. Only ever lower these.
    opened at 26 chunks / 701 shared names / 234 cross-chunk uses. */
-const BUDGET = { builders: 14, files: 29, crossBuilderUses: 234, crossPartUses: 63 };
+const BUDGET = { builders: 14, files: 29, crossBuilderUses: 220, crossPartUses: 57 };
 
 test('a builder only asks for what the one before it returns', () => {
   // Destructuring a missing name gives `undefined`, not an error: the line that

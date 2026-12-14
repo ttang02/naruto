@@ -1,60 +1,38 @@
 /* The mountain ranges and the polar crowns. */
 import * as THREE from 'three';
+import { inClearing } from '../../data/atlas-layout.js';
+import { ROCK, mountain, boulder, rocks } from '../environment/shapes.js';
+import { rng } from '../konoha/paint.js';
+import { ground } from '../environment/ground.js';
 
 export function buildTerrainPeaks({ stage }) {
 const {
   scene,
 } = stage;
 
-
 /* ---------- ambient terrain fillers ---------- */
 
-// Stylized mountain peak cluster — fills empty land
-function makePeakCluster(cx, cy, count=6, scale=1.0, palette='stone', baseY=1.2){
+// A cluster of ridged peaks with boulders at their feet — fills empty land
+function makePeakCluster(cx, cy, count=6, scale=1.0, palette='stone'){
   const g = new THREE.Group();
   const cz = -cy;
-  let palA, palB, palC;
-  if(palette === 'stone'){
-    palA = new THREE.MeshStandardMaterial({color:0x9a8e7c, roughness:1, flatShading:true});
-    palB = new THREE.MeshStandardMaterial({color:0x7a6e5c, roughness:1, flatShading:true});
-    palC = new THREE.MeshStandardMaterial({color:0xb0a48c, roughness:1, flatShading:true});
-  } else if(palette === 'forest'){
-    palA = new THREE.MeshStandardMaterial({color:0x6a8a5a, roughness:1, flatShading:true});
-    palB = new THREE.MeshStandardMaterial({color:0x4a6a3a, roughness:1, flatShading:true});
-    palC = new THREE.MeshStandardMaterial({color:0x7a9a6a, roughness:1, flatShading:true});
-  } else if(palette === 'desert'){
-    palA = new THREE.MeshStandardMaterial({color:0xb89568, roughness:1, flatShading:true});
-    palB = new THREE.MeshStandardMaterial({color:0x886a40, roughness:1, flatShading:true});
-    palC = new THREE.MeshStandardMaterial({color:0xc8a878, roughness:1, flatShading:true});
-  } else if(palette === 'volcanic'){
-    palA = new THREE.MeshStandardMaterial({color:0x5a4a4a, roughness:1, flatShading:true});
-    palB = new THREE.MeshStandardMaterial({color:0x3a2a2a, roughness:1, flatShading:true});
-    palC = new THREE.MeshStandardMaterial({color:0x7a6060, roughness:1, flatShading:true});
-  } else if(palette === 'snow'){
-    palA = new THREE.MeshStandardMaterial({color:0xc5e1e2, roughness:0.9, flatShading:true});
-    palB = new THREE.MeshStandardMaterial({color:0x80b7bd, roughness:0.82, flatShading:true});
-    palC = new THREE.MeshStandardMaterial({color:0xf0f7f2, roughness:0.95, flatShading:true});
-  }
-  const pal = [palA, palB, palC];
+  const r = rng(Math.round((cx+200)*131+(cy+200)*17));
+  const pieces = [];
   for(let i=0;i<count;i++){
-    const a = (i/count)*Math.PI*2 + Math.random()*0.6;
-    const r = Math.random()*3.5*scale;
-    const h = (1.8 + Math.random()*2.4) * scale;
-    const peak = new THREE.Mesh(
-      new THREE.ConeGeometry((0.65+Math.random()*0.45)*scale, h, 5),
-      pal[i%3]
-    );
-    peak.position.set(cx + Math.cos(a)*r, baseY+h/2, cz + Math.sin(a)*r);
-    peak.rotation.y = Math.random()*Math.PI;
-    g.add(peak);
-    // chunky base boulder
-    if(Math.random()>0.4){
-      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55*scale, 0), pal[(i+1)%3]);
-      b.position.set(peak.position.x + (Math.random()-0.5)*1.2, baseY+0.4*scale, peak.position.z + (Math.random()-0.5)*1.2);
-      b.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
-      g.add(b);
+    const a = (i/count)*Math.PI*2 + r()*0.6;
+    const reach = r()*3.5*scale;
+    const h = (1.9 + r()*2.5) * scale;
+    const px = cx + Math.cos(a)*reach, pz = cz + Math.sin(a)*reach;
+    // not on a village or its port, nor in front of Iwa's bridge
+    if(inClearing(px, pz) || Math.hypot(px + 36, pz + 6) < 4.5) continue;
+    const foot = ground.heightAt(px, pz) - 0.35;
+    pieces.push(mountain(px, foot, pz, { radius:(0.95+r()*0.5)*scale, height:h, seed:r()*40, palette:ROCK[palette], sides:11, levels:5 }));
+    if(r()>0.4){
+      const bx = px + (r()-0.5)*1.6, bz = pz + (r()-0.5)*1.6;
+      pieces.push(boulder(bx, ground.heightAt(bx, bz)+0.2*scale, bz, 0.5*scale, r()*40, ROCK[palette]));
     }
   }
+  rocks(g, pieces, 'Atlas peak cluster');
   return g;
 }
 
@@ -71,75 +49,17 @@ scene.add(makePeakCluster(40, -16, 5, 0.9, 'stone'));    // Water peninsula peak
 scene.add(makePeakCluster(33, -10, 4, 0.8, 'forest'));   // Water inner groves
 scene.add(makePeakCluster(-32, 5, 5, 0.9, 'desert'));    // Wind-Earth border
 scene.add(makePeakCluster(15, -10, 4, 0.8, 'forest'));   // SE Fire small ridge
-scene.add(makePeakCluster(-22, 41, 15, 1.35, 'snow', 4.1));   // western polar crown
-scene.add(makePeakCluster(19, 42, 17, 1.45, 'snow', 4.2));    // eastern polar crown
-scene.add(makePeakCluster(-31, 42, 9, 1.0, 'snow', 3.8));
-scene.add(makePeakCluster(-10, 40, 9, 1.0, 'snow', 3.8));
-scene.add(makePeakCluster(10, 41, 9, 1.05, 'snow', 3.9));
-scene.add(makePeakCluster(29, 39, 9, 1.0, 'snow', 3.8));
-scene.add(makePeakCluster(70, 15, 9, 1.0, 'forest', 2.6));    // eastern highlands
-scene.add(makePeakCluster(94, 8, 8, 0.9, 'forest', 2.5));
-scene.add(makePeakCluster(78, 16, 11, 1.35, 'forest', 2.9));
-scene.add(makePeakCluster(89, 14, 10, 1.25, 'forest', 2.8));
-scene.add(makePeakCluster(31, -40, 10, 1.05, 'snow', 3.2));   // Frost Fang island
+scene.add(makePeakCluster(-22, 41, 15, 1.35, 'snow'));   // western polar crown
+scene.add(makePeakCluster(19, 42, 17, 1.45, 'snow'));    // eastern polar crown
+scene.add(makePeakCluster(-31, 42, 9, 1.0, 'snow'));
+scene.add(makePeakCluster(-10, 40, 9, 1.0, 'snow'));
+scene.add(makePeakCluster(10, 41, 9, 1.05, 'snow'));
+scene.add(makePeakCluster(29, 39, 9, 1.0, 'snow'));
+scene.add(makePeakCluster(70, 15, 9, 1.0, 'forest'));    // eastern highlands
+scene.add(makePeakCluster(94, 8, 8, 0.9, 'forest'));
+scene.add(makePeakCluster(78, 16, 11, 1.35, 'forest'));
+scene.add(makePeakCluster(89, 14, 10, 1.25, 'forest'));
+scene.add(makePeakCluster(31, -40, 10, 1.05, 'snow'));   // Frost Fang island
 scene.add(makePeakCluster(-8, -44, 7, 0.9, 'forest'));   // Tea peninsula
 scene.add(makePeakCluster(9, -57, 6, 0.82, 'forest'));   // Sea country
-// villages — episode-accurate stylizations
-// showcase pedestal — frames each village as a featured landmark
-// (stone dais + glowing accent rim + ground halo + lantern ring)
-function makeShowcaseBase(cx, cy, r, accent, stone=0x9a8c70){
-  const g = new THREE.Group();
-  const cz = -cy;
-  // dais (tapered cylinder, top flush with village floor ~1.2)
-  const dais = new THREE.Mesh(
-    new THREE.CylinderGeometry(r+0.8, r+1.6, 1.2, 56),
-    new THREE.MeshStandardMaterial({color:stone, roughness:0.95, transparent:true, opacity:0.32, depthWrite:false})
-  );
-  dais.position.set(cx, 0.68, cz);
-  dais.receiveShadow = true;
-  g.add(dais);
-  // accent rim ring at top edge
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(r+0.82, 0.14, 10, 80),
-    new THREE.MeshStandardMaterial({color:accent, roughness:0.45, emissive:accent, emissiveIntensity:0.7})
-  );
-  rim.position.set(cx, 1.27, cz); rim.rotation.x = Math.PI/2;
-  g.add(rim);
-  // glowing ground halo (two rings — inner bright + outer soft)
-  const halo = new THREE.Mesh(
-    new THREE.RingGeometry(r+1.4, r+3.2, 80),
-    new THREE.MeshBasicMaterial({color:accent, transparent:true, opacity:0.28,
-      side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false})
-  );
-  halo.rotation.x = -Math.PI/2; halo.position.set(cx, 0.5, cz);
-  g.add(halo);
-  const halo2 = new THREE.Mesh(
-    new THREE.RingGeometry(r+0.9, r+1.5, 80),
-    new THREE.MeshBasicMaterial({color:accent, transparent:true, opacity:0.4,
-      side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false})
-  );
-  halo2.rotation.x = -Math.PI/2; halo2.position.set(cx, 0.52, cz);
-  g.add(halo2);
-  // lantern ring — posts + glowing lamps around the rim
-  const postM = new THREE.MeshStandardMaterial({color:0x4a3a2a, roughness:0.9});
-  const lampM = new THREE.MeshStandardMaterial({color:accent, emissive:accent, emissiveIntensity:1.5, roughness:0.4});
-  const NL = Math.max(8, Math.round(r*1.4));
-  const lampGeo = new THREE.SphereGeometry(0.17, 10, 8);
-  const lampInst = new THREE.InstancedMesh(lampGeo, lampM, NL);
-  const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05,0.07,1.0,6), postM, NL);
-  const d = new THREE.Object3D();
-  for(let i=0;i<NL;i++){
-    const a = (i/NL)*Math.PI*2;
-    const px = cx + Math.cos(a)*(r+0.45), pz = cz + Math.sin(a)*(r+0.45);
-    d.position.set(px, 1.72, pz); d.rotation.set(0,0,0); d.scale.set(1,1,1); d.updateMatrix();
-    postInst.setMatrixAt(i, d.matrix);
-    d.position.set(px, 2.28, pz); d.updateMatrix();
-    lampInst.setMatrixAt(i, d.matrix);
-  }
-  postInst.instanceMatrix.needsUpdate = true;
-  lampInst.instanceMatrix.needsUpdate = true;
-  postInst.castShadow = true;
-  g.add(postInst); g.add(lampInst);
-  return g;
-}
 }

@@ -16,22 +16,31 @@ test('reference art pass loads after canonical villages and before interaction',
 test('five great nations expose distinct biome material and architecture grammar',async()=>{
   const source=await read('src/world/reference-world-design.js');
   for(const term of ['Forest kingdom','Desert basin','Stone spires','Cloud peaks','Mist archipelago']) assert.match(source,new RegExp(term));
-  for(const landmark of ['Konoha forest temple','Suna circular fortress ring','Iwa aqueduct channel','Kumo sky bridge','Kiri tidal lighthouse']) assert.match(source,new RegExp(landmark));
-  assert.match(source,/referencePigment/);
-  assert.match(source,/villageGroups=\[konohaVillage,sunaVillage,iwaVillage,kumoVillage,kiriVillage\]/);
+  // Konoha's landmarks are built with the village itself.
+  assert.match(await read('src/world/konoha/village.js'),/Konoha forest temple/);
+  for(const [id,landmark] of [['suna','Suna wind seal'],['iwa','Iwa aqueduct channel'],['kumo','Kumo sky bridge'],['kiri','Kiri tidal lighthouse']]){
+    assert.ok((await read(`src/world/villages/${id}.js`)).includes(landmark),landmark);
+  }
 });
 
 test('expanded world regions receive authored silhouettes from the board',async()=>{
-  const source=await read('src/world/reference-world-design.js');
-  for(const landmark of ['Amegakure industrial needle','Land of Iron fortified wall','Wave tidal boardwalk','Uzushio broken city ring','Otogakure alchemy dome','Takigakure canopy bridge']) assert.match(source,new RegExp(landmark));
+  // The small localities are drawn by their own modules, one per family.
+  const bible=await read('src/world/reference-world-design.js');
+  const secondary=await read('src/world/secondary-world.js');
+  const landmarks=await read('src/world/terrain/landmarks.js');
+  for(const region of ['Land of Rain','Land of Iron','Land of Waves','Whirlpool Islands','Sound Region','Waterfall Region']) assert.match(bible,new RegExp(region));
+  for(const [file,builder,caller] of [
+    ['rain','buildAme',secondary],['north','buildIronHall',secondary],['seaside','buildUzushio',secondary],
+    ['hidden','buildOto',secondary],['hidden','buildTaki',secondary],['seaside','buildWaveVillage',landmarks],
+  ]){
+    assert.ok((await read(`src/world/places/${file}.js`)).includes(`export function ${builder}(`),builder);
+    assert.ok(caller.includes(`${builder}(`),`${builder} is never called`);
+  }
 });
 
 test('reference details use camera LOD and update from the main render loop',async()=>{
   const source=await read('src/world/reference-world-design.js');
   const loop=await read('src/core/render-loop.js');
-  assert.match(source,/Nation silhouette anchors/);
-  assert.match(source,/regionalLayer\.visible=regional/);
-  assert.match(source,/detailLayer\.visible=close/);
   assert.match(source,/document\.body\.dataset\.referenceLod=lod/);
   assert.match(loop,/reference\.tick\(t,camera,controls\.target\)/);
 });

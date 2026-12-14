@@ -34,7 +34,7 @@ export async function buildWorld({ breathe = async () => {} } = {}) {
   const actors = buildActorsAndMarkers({ stage });                       await breathe();
   const atlas = buildAtlasDesign({ stage, terrain, actors });            await breathe();
   const canonical = buildCanonicalVillageArt({ stage, terrain });        await breathe();
-  const reference = buildReferenceWorldDesign({ stage, terrain, secondary }); await breathe();
+  const reference = buildReferenceWorldDesign({ stage }); await breathe();
   const ui = buildRoutesAndUi({ stage, terrain, actors, canonical });    await breathe();
   const story = buildStoryCartography({ stage });                        await breathe();
   const effects = buildWorldEffects({ stage, terrain, actors, ui });     await breathe();

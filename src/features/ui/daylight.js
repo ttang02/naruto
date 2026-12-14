@@ -12,15 +12,17 @@ const {
 const dayColor = new THREE.Color(0xfff5dc);
 const duskColor = new THREE.Color(0xffd4a0);
 const nightColor = new THREE.Color(0xc0d0e8);
-const bgDay = new THREE.Color(0x9bc8d6);
+const bgDay = new THREE.Color(0xbfe4f4);
 const bgDusk = new THREE.Color(0x564f5c);
-const bgNight = new THREE.Color(0x01050c);
-const waterDay = new THREE.Color(0x07566a);
-const waterDusk = new THREE.Color(0x07313d);
-const waterNight = new THREE.Color(0x010812);
+const bgNight = new THREE.Color(0x0e1c3c);
+const waterDay = new THREE.Color(0x35aacd);
+const waterDusk = new THREE.Color(0x3d6c92);
+const waterNight = new THREE.Color(0x14345e);
+const deepDay = new THREE.Color(0x1a63a4);
+const deepDusk = new THREE.Color(0x213c68);
+const deepNight = new THREE.Color(0x0a1a38);
 const _cycleHemiColor = new THREE.Color();
 const _cycleBackgroundColor = new THREE.Color();
-const _cycleWaterColor = new THREE.Color();
 
 function tickDayNight(t){
   // manual override — forces the clock to a fixed point in the 60s cycle before anything else runs
@@ -74,13 +76,15 @@ function tickDayNight(t){
   scene.fog.near = THREE.MathUtils.lerp(108, 205, overviewFog);
   scene.fog.far = THREE.MathUtils.lerp(330, 520, overviewFog);
   // sync water tint with day/night
-  if(cycle < 0.33) _cycleWaterColor.copy(waterDay);
-  else if(cycle < 0.45){ const k=(cycle-0.33)/0.12; _cycleWaterColor.copy(waterDay).lerp(waterDusk, k); }
-  else if(cycle < 0.55){ const k=(cycle-0.45)/0.10; _cycleWaterColor.copy(waterDusk).lerp(waterNight, k); }
-  else if(cycle < 0.78) _cycleWaterColor.copy(waterNight);
-  else { const k=(cycle-0.78)/0.22; _cycleWaterColor.copy(waterNight).lerp(waterDay, k); }
-  waterMat.uniforms.uShallow.value.copy(_cycleWaterColor);
-  waterMat.uniforms.uDeep.value.copy(_cycleWaterColor).multiplyScalar(0.26);
+  const water = (day, dusk, night, uniform) => {
+    if(cycle < 0.33) uniform.copy(day);
+    else if(cycle < 0.45) uniform.copy(day).lerp(dusk, (cycle-0.33)/0.12);
+    else if(cycle < 0.55) uniform.copy(dusk).lerp(night, (cycle-0.45)/0.10);
+    else if(cycle < 0.78) uniform.copy(night);
+    else uniform.copy(night).lerp(day, (cycle-0.78)/0.22);
+  };
+  water(waterDay, waterDusk, waterNight, waterMat.uniforms.uShallow.value);
+  water(deepDay, deepDusk, deepNight, waterMat.uniforms.uDeep.value);
   waterMat.uniforms.uNight.value = dayNight.level;
   // sky dome — lerp day↔night, warm band peaks mid-transition (dusk + dawn)
   skyMat.uniforms.uZen.value.copy(SKY_DAY.zen).lerp(SKY_NGT.zen, dayNight.level);

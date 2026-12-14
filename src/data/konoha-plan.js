@@ -329,7 +329,32 @@ function bridges() {
   return found;
 }
 
+/* The painted surroundings (src/world/konoha/): the forest takes this ellipse
+   around the village, so the atlas's own trees stay out of it, and stays clear
+   of the places that stand inside it. World coordinates. */
+const FOREST = Object.freeze({ rx: 17, rz: 14 });
+const CLEARINGS = Object.freeze([
+  { id: 'takigakure', x: -15, z: 8, r: 4.4 },
+  { id: 'kusagakure', x: -19, z: -8, r: 3 },
+  { id: 'yugakure', x: 8, z: -17, r: 2.4 },
+  { id: 'valley-of-the-end', x: 11, z: -11, r: 3.9 },
+].map(Object.freeze));
+
+function inForest(x, z) {
+  return ((x - CENTER.x) / FOREST.rx) ** 2 + ((z - CENTER.z) / FOREST.rz) ** 2 < 1;
+}
+
+/* Rivers, roads and what travels on them float above the atlas. The ground
+   around Konoha is painted flat, so there they come down to `low` above it.
+   Returns the height to use instead of `y`. */
+function settle(x, z, y, low) {
+  const near = ((x - CENTER.x) / 15) ** 2 + ((z - CENTER.z) / 12) ** 2;
+  const t = Math.min(1, Math.max(0, (1.4 - near) / 0.5));
+  return y + (Math.min(y, GROUND_Y + low) - y) * t * t * (3 - 2 * t);
+}
+
 export const NarutoKonohaPlan = Object.freeze({
+  FOREST, CLEARINGS, inForest, settle,
   CENTER, GROUND_Y, RX, RZ, WALL_MARGIN, STREETS, CANAL, LANDMARKS, CIVIC, ROOF_KINDS,
   toWorld, landmark, distanceToSegment, distanceToPolyline, clearanceFrom, insideWall, isFree,
   footprint, overlaps, boxClearance, boxInsideWall, isLotFree, planHouses, bridges,

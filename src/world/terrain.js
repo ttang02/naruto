@@ -14,17 +14,21 @@ import { buildTerrainPeaks } from './terrain/peaks.js';
 import { buildTerrainKonoha } from './terrain/konoha.js';
 import { buildTerrainVillages } from './terrain/villages.js';
 import { buildTerrainOverlay } from './terrain/overlay.js';
+import { repaint } from './environment/shapes.js';
 
 export async function buildTerrain({ stage, breathe = async () => {} }) {
+  const before = new Set(stage.scene.children);
   const land = await buildTerrainLand({ stage, breathe }); await breathe();
   buildTerrainForests({ stage, land }); await breathe();
   buildTerrainWaterways({ stage }); await breathe();
-  buildTerrainHamlets({ stage, land }); await breathe();
-  buildTerrainLandmarks({ stage, land }); await breathe();
+  buildTerrainHamlets({ stage }); await breathe();
+  buildTerrainLandmarks({ stage }); await breathe();
   buildTerrainPeaks({ stage }); await breathe();
-  const konoha = buildTerrainKonoha({ stage }); await breathe();
-  const villages = buildTerrainVillages({ stage, land }); await breathe();
+  const konoha = await buildTerrainKonoha({ stage, breathe }); await breathe();
+  const villages = await buildTerrainVillages({ stage, breathe }); await breathe();
   buildTerrainOverlay({ stage });
+  // The scenery laid by these parts takes the painted look of the villages.
+  repaint(stage.scene.children.filter((child) => !before.has(child)));
 
   return {
     iwaVillage: villages.iwaVillage,
@@ -36,7 +40,6 @@ export async function buildTerrain({ stage, breathe = async () => {} }) {
     kumoVillage: villages.kumoVillage,
     landGroup: land.landGroup,
     mist2: land.mist2,
-    mist: land.mist,
     mistMat: land.mistMat,
     onLand: land.onLand,
     sunaVillage: villages.sunaVillage,

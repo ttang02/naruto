@@ -1369,12 +1369,12 @@ body.map-only{
   --line-2:rgba(226,214,184,0.26);
   --ink:#f3ead6;
   --ink-2:rgba(240,231,208,0.78);
-  --ink-3:rgba(226,215,187,0.56);
+  --ink-3:rgba(226,215,187,0.68);
   --acc:#e2884a;
   --acc-2:#f4ac72;
   --acc-soft:rgba(226,136,74,0.18);
-  --surface:rgba(8,25,36,0.72);
-  --surface-2:rgba(12,33,46,0.7);
+  --surface:rgba(8,25,36,0.88);
+  --surface-2:rgba(12,33,46,0.91);
   --surface-strong:rgba(6,20,30,0.94);
   --surface-panel:linear-gradient(180deg,rgba(9,28,40,0.86),rgba(5,17,26,0.9));
   --hi:rgba(255,255,255,0.07);
@@ -1467,7 +1467,7 @@ body.map-only::before{
   inset:0;
   z-index:6;
   pointer-events:none;
-  box-shadow:inset 0 0 148px rgba(0,7,13,.56),inset 0 0 38px rgba(132,78,35,.07);
+  box-shadow:inset 0 0 148px rgba(0,7,13,.3),inset 0 0 38px rgba(132,78,35,.07);
 }
 body.map-only::after{
   content:"";

@@ -14,9 +14,7 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
    it was placed. */
 
 const BUILDERS = [
-  'src/world/reference-world-design.js',
   'src/world/secondary-world.js',
-  'src/world/canonical-village-art.js',
 ];
 
 test('every builder normalises a transform before spreading it', async () => {
@@ -40,11 +38,12 @@ test('every builder normalises a transform before spreading it', async () => {
 });
 
 test('the guards fall back to an identity transform', async () => {
-  const source = await read('src/world/reference-world-design.js');
-  const helper = source.slice(source.indexOf('function mesh(parent,geometry'), source.indexOf('function groupAt'));
+  const source = await read('src/world/secondary-world.js');
+  const start = source.indexOf('function mesh(parent,geometry');
+  const helper = source.slice(start, source.indexOf('return object', start));
 
   assert.match(helper, /\[0,0,0\]/);
   assert.match(helper, /\[1,1,1\]/);
   // Three numbers from a caller must still be honoured.
-  assert.match(helper, /length===3/);
+  assert.match(helper, /position\.length\?position/);
 });

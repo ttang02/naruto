@@ -100,11 +100,13 @@ test('every Konoha builder takes its positions from the plan', () => {
   for (const id of ['ichiraku', 'academy', 'hospital', 'training-ground']) {
     assert.match(terrain, new RegExp(`NarutoKonohaPlan\\.landmark\\('${id}'\\)`), `${id} has its own coordinates again`);
   }
-  assert.match(terrain, /plan\.planHouses\(\)/);
   assert.doesNotMatch(terrain, /riverPaths/, 'the random rivers are back');
-  const reference = read('src/world/reference-world-design.js');
-  assert.match(reference, /konohaPlan\.landmark\('forest-temple'\)/);
-  assert.match(reference, /konohaPlan\.bridges\(\)/);
+  const village = read('src/world/konoha/village.js');
+  assert.match(village, /plan\.planHouses\(\)/);
+  assert.match(village, /plan\.bridges\(\)/);
+  for (const id of ['academy', 'hospital', 'forest-temple', 'ichiraku', 'training-ground', 'main-gate']) {
+    assert.ok(village.includes(`plan.landmark('${id}')`), `${id} has its own coordinates again`);
+  }
   assert.match(read('src/app.js'), /import '\.\/data\/konoha-plan\.js';/);
 });
 
@@ -118,5 +120,41 @@ test('the roads out of Konoha start at its gates, not at the tower', () => {
       const local = { x: x - plan.CENTER.x, z: -y - plan.CENTER.z };
       assert.ok(!plan.insideWall(local.x, local.z, -plan.WALL_MARGIN + 0.3), `road point ${x},${y} is inside Konoha`);
     }
+  }
+});
+
+test('rivers and roads come down onto the painted ground, and only there', () => {
+  const { x, z } = plan.CENTER;
+  assert.equal(plan.settle(x - 9.5, z, 1.88, 0.1), plan.GROUND_Y + 0.1);
+  assert.equal(plan.settle(x + 40, z, 1.88, 0.1), 1.88, 'far from Konoha nothing moves');
+  // Never lifted: what already lies low stays where it is.
+  assert.equal(plan.settle(x, z, 1.21, 0.1), 1.21);
+  // The way down is a slope, not a step.
+  let previous = plan.settle(x, z, 1.88, 0.1);
+  for (let dx = 0.5; dx < 22; dx += 0.5) {
+    const height = plan.settle(x + dx, z, 1.88, 0.1);
+    assert.ok(height >= previous && height - previous < 0.2, `a step at ${dx}`);
+    previous = height;
+  }
+});
+
+test('the painted forest replaces the atlas trees and keeps clear of other places', () => {
+  const { x, z } = plan.CENTER;
+  assert.ok(plan.inForest(x, z - 12));
+  assert.ok(!plan.inForest(x + 18, z));
+  for (const file of ['src/world/terrain/forests.js', 'src/world/secondary-world.js']) {
+    assert.match(read(file), /NarutoKonohaPlan\.inForest\(/, `${file} plants into the painted forest again`);
+  }
+  for (const clearing of plan.CLEARINGS) {
+    assert.ok(clearing.r > 0);
+    assert.ok(Math.hypot(clearing.x - x, clearing.z - z) - clearing.r > plan.RX - 1, `${clearing.id} is inside the wall`);
+  }
+});
+
+test('Pain flattens the village and leaves the rock, the ground and the forest', () => {
+  const part = read('src/world/terrain/konoha.js');
+  assert.match(part, /raiseVillage\(konohaVillage,/);
+  for (const call of ['paintGround', 'carveHokageRock', 'plantForest']) {
+    assert.ok(part.includes(`${call}(surroundings,`), `${call} moved under what the assault scales`);
   }
 });

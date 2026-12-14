@@ -112,3 +112,14 @@ test('the light theme keeps its own contrast', () => {
     assert.ok(ratio >= 4.5, `${token} on the parchment surface is ${ratio.toFixed(2)}:1`);
   }
 });
+
+test('panel text survives a white cloud passing underneath', () => {
+  // The atlas is painted bright: foam and cumulus can sit right behind a panel.
+  for (const name of ['--surface', '--surface-2']) {
+    const background = over(parseColor(tokens[name]), [255, 255, 255]);
+    for (const token of ['--ink', '--ink-2', '--ink-3', '--acc']) {
+      const ratio = contrast(over(parseColor(tokens[token]), background), background);
+      assert.ok(ratio >= 4.5, `${token} on ${name} over white is ${ratio.toFixed(2)}:1, needs 4.5`);
+    }
+  }
+});

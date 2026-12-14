@@ -1,27 +1,14 @@
-/* What is drawn over the land: the mountain icon, the territory boundaries and the static clouds. */
+/* What is drawn over the land: the territory boundaries and the cumulus clouds. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { painted } from '../konoha/paint.js';
+import { cumulusGeometry } from '../environment/shapes.js';
 
 export function buildTerrainOverlay({ stage }) {
 const {
   scene,
 } = stage;
 
-
-// stylized mountain icons — flat extruded pictograms (Iwa, Iron) on land only
-function makeMountainIcon(cx, cz, scale=1, color=0x7a8a6a){
-  const shape = new THREE.Shape();
-  shape.moveTo(-1.6,0); shape.lineTo(-0.6,1.4); shape.lineTo(0.0,0.6);
-  shape.lineTo(0.6,1.7); shape.lineTo(1.6,0); shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {depth:0.25, bevelEnabled:false, curveSegments:1});
-  geo.rotateX(Math.PI/2); geo.scale(1,1,-1);
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color, roughness:0.95}));
-  m.position.set(cx, 1.25, -cz);
-  m.scale.setScalar(scale);
-  return m;
-}
-// Iwa region pictogram
-scene.add(makeMountainIcon(-40, 14, 1.6, 0x6f8359));
-// (Iron country mountain icon removed — replaced by makeIronCountry full landmark)
 
 // ---------- territory boundaries ----------
 function makeBoundary(pts, color=0xc8a572, opacity=0.55){
@@ -68,37 +55,17 @@ boundaryPts.forEach(([x,y])=>{
 });
 
 /* ---------- clouds ---------- */
-/* ---------- static clouds (decorative, no movement) ---------- */
-function makeStaticCloud(x, y, z, s=1){
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color:0xffffff, roughness:1,
-    emissive:0xf8f8f8, emissiveIntensity:0.1,
-    transparent:true, opacity:0.55,
-    flatShading:false, depthWrite:false,
-  });
-  const n = 3 + Math.floor(Math.random()*3);
-  for(let i = 0; i < n; i++){
-    const r = (0.6 + Math.random()*0.5) * s;
-    const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat);
-    puff.position.set(
-      (Math.random()-0.5) * s * 3.5,
-      (Math.random()-0.3) * s * 0.4,
-      (Math.random()-0.5) * s * 1.8
-    );
-    g.add(puff);
-  }
-  g.position.set(x, y, z);
-  return g;
-}
-// scattered fixed clouds across sky
-const staticClouds = [
-  [-40, 22, -15, 1.2], [-10, 25, -30, 1.0], [20, 20, -20, 1.4],
-  [50, 23, -10, 0.9],  [-55, 24, 5, 1.1],   [35, 26, -35, 1.0],
-  [-25, 21, 20, 1.3],  [10, 28, 15, 0.8],    [60, 22, 10, 1.0],
-  [-45, 27, -25, 0.7], [0, 24, -40, 1.1],    [40, 25, 20, 0.9],
+// Cumulus out over the sea, where they frame the atlas without hiding it:
+// x, height, z, size.
+const cumulus = [
+  [-78, 22, -28, 2.6], [-74, 25, 20, 2.1], [-46, 24, 52, 2.4], [-6, 21, -68, 1.6], [16, 27, 66, 1.9],
+  [48, 23, 36, 2.2], [64, 26, -34, 2.8], [112, 22, 14, 2.3], [46, 29, -40, 1.5], [-62, 28, -52, 1.8],
+  [80, 24, 44, 1.7], [-30, 20, 22, 0.8], [56, 21, 12, 0.7],
 ];
-staticClouds.forEach(([x,y,z,s]) => scene.add(makeStaticCloud(x, y, z, s)));
+const clouds = new THREE.Mesh(mergeGeometries(cumulus.map(([x,y,z,size], i) => cumulusGeometry(i*3.7).scale(size, size*0.9, size).translate(x, y, z)), false),
+  painted({ brush:0.03, scale:0.6, boost:1.62 }));
+clouds.name = 'Atlas cumulus';
+scene.add(clouds);
 
 /* ---------- Naruto figure (chibi episode-style) ---------- */
 }

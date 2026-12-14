@@ -1,11 +1,14 @@
-/* The landmasses, their coasts and shore glow, the relief, the mist banks and `onLand`. */
+/* The landmasses, their shores, the relief and its pigments, the mist banks, `onLand` and `heightAt`. */
 import * as THREE from 'three';
 import { ATLAS_LAND_SPECS, HEIGHT_HOTSPOTS, smoothstep, terrainNoise, VILLAGE_SITES } from '../../data/atlas-layout.js';
-import { PALETTE } from '../../data/world.js';
+import { painted } from '../konoha/paint.js';
+import { biomeOf, paintGround } from '../environment/pigments.js';
+import { raiseShores } from '../environment/coast.js';
+import { ground } from '../environment/ground.js';
 
 export async function buildTerrainLand({ stage, breathe }) {
 const {
-  canvas, renderer, scene, territoryColor, waterMat,
+  getSceneQualityTier, scene, territoryColor, waterMat,
 } = stage;
 
 function makeLand(pts, opts={}){
@@ -55,143 +58,42 @@ function makeLand(pts, opts={}){
     }
   }
 
-  // remove faces touching outside vertices
+  // Keep every face that touches the land, and pull its outer corners back onto
+  // the coastline: the shore follows the polygon instead of the grid's steps.
   const idx = geo.index;
-  if(idx){
-    const ni=[];
-    for(let f=0; f<idx.count; f+=3){
-      const a=idx.getX(f), b=idx.getX(f+1), c=idx.getX(f+2);
-      if(mask[a]&&mask[b]&&mask[c]) ni.push(a,b,c);
+  const kept = [];
+  for(let f=0; f<idx.count; f+=3){
+    const face = [idx.getX(f), idx.getX(f+1), idx.getX(f+2)];
+    if(!face.some((v) => mask[v])) continue;
+    kept.push(...face);
+    for(const v of face){
+      if(mask[v] || arr[v*3+1] > -1) continue;
+      const [px, py] = nearestOnEdge(arr[v*3], -arr[v*3+2], pts);
+      arr[v*3] = px; arr[v*3+1] = 0.08; arr[v*3+2] = -py;
+      const col = opts.fixedColor ? new THREE.Color(opts.fixedColor) : territoryColor(px, -py);
+      colors[v*3]=col.r; colors[v*3+1]=col.g; colors[v*3+2]=col.b;
     }
-    geo.setIndex(ni);
   }
+  geo.setIndex(kept);
 
   geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
   pos.needsUpdate = true;
   geo.computeVertexNormals();
 
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors:true, roughness:0.92, metalness:0.0,
-    map:atlasLandTexture,
-    bumpMap:atlasBumpTexture,
-    bumpScale:0.16,
-    flatShading:false, side:THREE.DoubleSide,
-  });
-  const m = new THREE.Mesh(geo, mat);
+  const m = new THREE.Mesh(geo, landMaterial);
   m.receiveShadow = true;
   m.castShadow = true;
   m.position.y = opts.y ?? 0;
   m.userData.pts = pts; // store for terrain displacement edge-fade
+  m.userData.grid = { mnX, mxY, w, h, segsX, segsY };
   return m;
 }
 
-// shore halo: slightly larger flat ring
-function makeShore(pts, padding=1.0, opts={}){
-  const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length;
-  const cy = pts.reduce((s,p)=>s+p[1],0)/pts.length;
-  const exp = pts.map(p=>{
-    const dx = p[0]-cx, dy = p[1]-cy;
-    const len = Math.hypot(dx,dy) || 1;
-    return [p[0]+dx/len*padding, p[1]+dy/len*padding];
-  });
-  const shape = new THREE.Shape(exp.map(p=>new THREE.Vector2(p[0],p[1])));
-  const geo = new THREE.ShapeGeometry(shape);
-  geo.rotateX(-Math.PI/2);
-  const mat = new THREE.MeshBasicMaterial({
-    color:opts.color ?? PALETTE.shore,
-    transparent:true,
-    opacity:opts.opacity ?? 0.18,
-    depthWrite:false,
-    blending:opts.blending ?? THREE.NormalBlending,
-  });
-  const m = new THREE.Mesh(geo, mat);
-  m.position.y = opts.y ?? -0.24;
-  m.renderOrder = -2;
-  return m;
-}
-
-// Reusable painterly grain for all land materials. It adds illustrated
-// micro-relief without external assets or extra draw calls.
-const atlasLandTexture = (()=>{
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 384;
-  const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(canvas.width,canvas.height);
-  for(let y=0;y<canvas.height;y++){
-    for(let x=0;x<canvas.width;x++){
-      const i=(y*canvas.width+x)*4;
-      const hash=Math.sin(x*12.9898+y*78.233)*43758.5453;
-      const grain=(hash-Math.floor(hash))*2-1;
-      const broad=Math.sin(x*0.075)*Math.cos(y*0.061)+Math.sin((x+y)*0.024)*0.7;
-      const v=Math.max(172,Math.min(248,220+grain*14+broad*9));
-      image.data[i]=v; image.data[i+1]=v; image.data[i+2]=Math.min(255,v+3); image.data[i+3]=255;
-    }
-  }
-  ctx.putImageData(image,0,0);
-  ctx.globalAlpha=0.1;
-  ctx.strokeStyle='#4b4437';
-  ctx.lineWidth=1;
-  for(let row=0;row<20;row++){
-    ctx.beginPath();
-    for(let x=0;x<=384;x+=8){
-      const y=row*21+Math.sin(x*0.035+row)*6+Math.sin(x*0.09-row)*2;
-      if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    }
-    ctx.stroke();
-  }
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  texture.repeat.set(2.4,2.4);
-  texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return texture;
-})();
-const atlasBumpTexture=atlasLandTexture.clone();
-atlasBumpTexture.colorSpace=THREE.NoColorSpace;
-atlasBumpTexture.needsUpdate=true;
-
-function makeCoastline(pts, opts={}){
-  const points=pts.map(([x,y])=>new THREE.Vector3(x,opts.y ?? -0.08,-y));
-  const curve=new THREE.CatmullRomCurve3(points,true,'centripetal',0.45);
-  const segments=Math.max(48,Math.min(320,pts.length*2));
-  const geometry=new THREE.TubeGeometry(curve,segments,opts.radius ?? 0.12,6,true);
-  const material=new THREE.MeshBasicMaterial({
-    color:opts.color ?? PALETTE.shore,
-    transparent:true,
-    opacity:opts.opacity ?? 0.42,
-    depthWrite:false,
-    blending:opts.blending ?? THREE.NormalBlending,
-  });
-  const line=new THREE.Mesh(geometry,material);
-  line.renderOrder=-1;
-  return line;
-}
-
-// circular ground disc clipped to a coastline — points on water are pulled back
-// to the land edge so the disc never spills onto the sea. Returns a Mesh at y=0.
-// (cx,cz) world center; poly is the land polygon in (x, y=-worldZ) space.
-function makeLandDisc(cx, cz, r, poly, material, segs=72){
-  const shape = new THREE.Shape();
-  for(let i=0;i<=segs;i++){
-    const a = (i/segs)*Math.PI*2;
-    const px = Math.cos(a)*r, pz = Math.sin(a)*r;
-    let gx = cx+px, gz = cz+pz, k = 1;
-    while(k > 0.2 && !pip(gx, -gz, poly)){
-      k -= 0.1; gx = cx+px*k; gz = cz+pz*k;
-    }
-    const lx = gx-cx, lz = gz-cz;
-    // rotateX(-PI/2) flips shape-Y → world -Z, so store -lz
-    if(i===0) shape.moveTo(lx, -lz); else shape.lineTo(lx, -lz);
-  }
-  const geo = new THREE.ShapeGeometry(shape);
-  geo.rotateX(-Math.PI/2);
-  const m = new THREE.Mesh(geo, material);
-  m.receiveShadow = true;
-  return m;
-}
+const landMaterial = painted({ brush: 0.15, scale: 1.5, boost: 1.34, side: THREE.DoubleSide });
+landMaterial.name = 'Atlas painted ground';
 
 const shoreGroup = new THREE.Group();
-shoreGroup.name = 'Atlas coastline glow';
+shoreGroup.name = 'Atlas shores';
 scene.add(shoreGroup);
 
 const landGroup = new THREE.Group();
@@ -199,10 +101,11 @@ landGroup.name = 'Atlas landmasses';
 scene.add(landGroup);
 
 
-// Precompute a small coast-distance texture once. The ocean shader then needs only
+const COAST_REACH = 7;   // world units, as the ocean shader reads it
+// Precompute a coast-distance texture once. The ocean shader then needs only
 // one lookup per pixel to place shallow water and breaking foam around every island.
 function buildAtlasCoastDistanceMap(specs){
-  const size = 256;
+  const size = getSceneQualityTier() === 'eco' ? 512 : 1024;
   const worldMin = -128;
   const worldSpan = 256;
   const canvas = document.createElement('canvas');
@@ -252,7 +155,7 @@ function buildAtlasCoastDistanceMap(specs){
     }
   }
 
-  const coastWidth = 4.2;
+  const coastWidth = COAST_REACH * size / worldSpan;   // in texels
   for(let i=0;i<count;i++){
     const land = image.data[i*4] > 127;
     const coast = land ? 1 : Math.max(0, 1 - distance[i] / coastWidth);
@@ -276,54 +179,16 @@ function buildAtlasCoastDistanceMap(specs){
 const atlasCoastDistanceMap = buildAtlasCoastDistanceMap(ATLAS_LAND_SPECS);
 waterMat.uniforms.uCoastMap.value = atlasCoastDistanceMap;
 
+const shores = [];
 for(const {poly,color} of ATLAS_LAND_SPECS){
-  // Cartographic coast: a restrained pigment wash, a dark ink contour and a
-  // narrow broken-water highlight. Normal blending prevents the former neon
-  // line from clipping to white when islands overlap in the atlas view.
-  shoreGroup.add(makeShore(poly,0.95,{opacity:0.055,y:-0.42,color:0x1f7774}));
-  shoreGroup.add(makeCoastline(poly,{radius:0.13,opacity:0.76,y:-0.01,color:0x123d3e}));
-  shoreGroup.add(makeCoastline(poly,{radius:0.042,opacity:0.58,y:0.025,color:0x72c5bb}));
   landGroup.add(makeLand(poly, color ? {fixedColor:color} : {}));
+  const cx = poly.reduce((sum,p) => sum+p[0], 0)/poly.length, cy = poly.reduce((sum,p) => sum+p[1], 0)/poly.length;
+  // The main continent has no colour of its own: its shore takes the grass one.
+  shores.push({ poly, biome: color ? biomeOf(new THREE.Color(color)) : biomeOf(territoryColor(cx, -cy)) });
   await breathe();   // one landmass at a time: this is the first long stretch of the build
 }
-
-function makeAtlasSurfStrokes(specs){
-  const transforms=[];
-  specs.forEach(({poly},polyIndex)=>{
-    const cx=poly.reduce((sum,p)=>sum+p[0],0)/poly.length;
-    const cy=poly.reduce((sum,p)=>sum+p[1],0)/poly.length;
-    const step=Math.max(2,Math.floor(poly.length/14));
-    for(let i=polyIndex%step;i<poly.length;i+=step){
-      const p=poly[i],next=poly[(i+1)%poly.length];
-      const dx=next[0]-p[0],dz=-(next[1]-p[1]);
-      const tangentLength=Math.hypot(dx,dz)||1;
-      const ox=p[0]-cx,oy=p[1]-cy,outLength=Math.hypot(ox,oy)||1;
-      transforms.push({
-        x:p[0]+ox/outLength*0.2,
-        z:-p[1]-oy/outLength*0.2,
-        rotation:-Math.atan2(dz,dx),
-        length:0.42+Math.min(0.9,tangentLength*0.52),
-        width:0.65+(polyIndex%4)*0.08,
-      });
-    }
-  });
-  const material=new THREE.MeshBasicMaterial({
-    color:0x9bd3c8,transparent:true,opacity:0.36,depthWrite:false,
-    blending:THREE.NormalBlending,toneMapped:true,
-  });
-  const strokes=new THREE.InstancedMesh(new THREE.BoxGeometry(1,0.018,0.055),material,transforms.length);
-  const dummy=new THREE.Object3D();
-  transforms.forEach((item,index)=>{
-    dummy.position.set(item.x,0.045,item.z);
-    dummy.rotation.set(0,item.rotation,0);
-    dummy.scale.set(item.length,1,item.width);
-    dummy.updateMatrix(); strokes.setMatrixAt(index,dummy.matrix);
-  });
-  strokes.instanceMatrix.needsUpdate=true;
-  strokes.name='Instanced painterly surf breaks';
-  strokes.renderOrder=0; return strokes;
-}
-shoreGroup.add(makeAtlasSurfStrokes(ATLAS_LAND_SPECS));
+raiseShores(shoreGroup, shores);
+await breathe();
 
 // --- terrain relief (hills, plains, mountains) ---
 
@@ -365,12 +230,14 @@ for(const mesh of [...landGroup.children]){
   }
   const fadeDist = Math.max(1.6, Math.min(5.0, maxED * 0.8));
 
+  const shoreDistance = new Float32Array(pos.count);
   for(let i=0; i<pos.count; i++){
     const vx=arr[i*3], vy=arr[i*3+1], vz=arr[i*3+2];
     if(vy < -1) continue; // skip underwater verts
 
     // edge fade: 0 at coast, 1 toward interior
     const eDist = distToEdge(vx, -vz, pts);
+    shoreDistance[i] = eDist;
     const edgeFade = Math.min(1, eDist / fadeDist);
     if(edgeFade < 0.01) continue;
 
@@ -393,30 +260,21 @@ for(const mesh of [...landGroup.children]){
     // apply with edge fade — coast slopes up, inland rises high
     let finalBump = bump * edgeFade * edgeFade;
 
-    // flatten village clearings into level plateaus (blend out mountains)
-    let clear = 0;
+    // flatten village clearings into level plateaus (blend out mountains);
+    // where two overlap, the level is shared by how much each one claims
+    let clear = 0, claimed = 0, level = 0;
     for(const vs of VILLAGE_SITES){
-      const c = 1 - smoothstep(vs.r * 0.62, vs.r, Math.hypot(vx - vs.x, vz - vs.z));
-      if(c > clear) clear = c;
+      const claim = 1 - smoothstep(vs.r * 0.62, vs.r, Math.hypot(vx - vs.x, vz - vs.z));
+      if(claim > clear) clear = claim;
+      claimed += claim * claim; level += claim * claim * vs.level;
     }
-    if(clear > 0){
-      const vs0 = VILLAGE_SITES[0];
-      finalBump = finalBump * (1 - clear) + vs0.level * clear;
-    }
+    if(clear > 0) finalBump = finalBump * (1 - clear) + (level / claimed) * clear;
 
     arr[i*3+1] += finalBump;
-
-    // shade by height: darker low valleys, lighter sunlit peaks
-    if(colors){
-      const shade = 0.78 + Math.min(0.42, finalBump * 0.05);
-      colors[i*3]   *= shade;
-      colors[i*3+1] *= shade;
-      colors[i*3+2] *= shade;
-    }
   }
   pos.needsUpdate = true;
-  if(mesh.geometry.attributes.color) mesh.geometry.attributes.color.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
+  paintGround(mesh.geometry, shoreDistance);
   await breathe();   // the relief of one landmass is the heaviest single step
 }
 
@@ -461,9 +319,42 @@ function onLand(x, y){
   return ALL_LANDS.some(p => pip(x, y, p));
 }
 
+function nearestOnEdge(px, py, poly){
+  let best = poly[0], reach = Infinity;
+  for(let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const [ax, ay] = poly[i], [bx, by] = poly[j];
+    const dx = bx-ax, dy = by-ay, length = dx*dx+dy*dy;
+    const t = length > 0 ? Math.max(0, Math.min(1, ((px-ax)*dx+(py-ay)*dy)/length)) : 0;
+    const x = ax+t*dx, y = ay+t*dy, d = Math.hypot(px-x, py-y);
+    if(d < reach){ reach = d; best = [x, y]; }
+  }
+  return best;
+}
+
+/* The height of the ground at a point of the world, read from the very
+   triangles that draw it. Off the land it is the height of the shore's lip. */
+function heightAt(x, z){
+  for(const mesh of landGroup.children){
+    const { mnX, mxY, w, h, segsX, segsY } = mesh.userData.grid;
+    const gx = (x - mnX)/w*segsX, gz = (z + mxY)/h*segsY;
+    if(gx < 0 || gz < 0 || gx >= segsX || gz >= segsY) continue;
+    const ix = Math.floor(gx), iz = Math.floor(gz), u = gx-ix, v = gz-iz;
+    const at = mesh.geometry.attributes.position;
+    const y = (i, j) => at.getY(i + (segsX+1)*j);
+    const a = y(ix, iz), b = y(ix, iz+1), c = y(ix+1, iz+1), d = y(ix+1, iz);
+    const corners = u+v <= 1 ? [a, b, d] : [b, c, d];
+    if(corners.some((value) => value < -1)) continue;
+    return u+v <= 1 ? a + (d-a)*u + (b-a)*v : c + (b-c)*(1-u) + (d-c)*(1-v);
+  }
+  return 0.1;
+}
+
+ground.heightAt = heightAt;
+ground.lite = getSceneQualityTier() === 'eco';
+
 // What the parts after this one read from it.
 return {
-  atlasBumpTexture, atlasLandTexture, landGroup, makeLandDisc, mist,
+  landGroup,
   mist2, mistMat, onLand,
 };
 }

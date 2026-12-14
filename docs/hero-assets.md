@@ -46,7 +46,13 @@ suffisant ; de près, le procédural reste plus net.
 
 ## Poser sur la carte
 
-Rien n'apparaît tant que `assets/heroes/heroes.json` ne le dit pas :
+Rien n'apparaît tant que `assets/heroes/heroes.json` ne le dit pas.
+
+La porte, le temple de la forêt et Ichiraku sont désactivés : Konoha est dessiné
+à la main (`src/world/konoha/`) et ces trois modèles juraient avec le reste. Les
+fichiers sont gardés ; `"enabled": true` les repose.
+
+Exemple d'entrée :
 
 ```json
 {

@@ -17,7 +17,12 @@ const LAMP_SITES = [
   {x:-3,z:5,r:5,n:40}, {x:-32,z:-15,r:5,n:34}, {x:-36,z:14,r:4.5,n:30},
   {x:35,z:19,r:5,n:34}, {x:42,z:-7,r:5,n:30},
 ];
-const _lampMat = new THREE.MeshBasicMaterial({color:0xffcf7a, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending});
+// Round glows, not squares: they hang among the houses without being fitted to them.
+const _lampGlow = document.createElement('canvas'); _lampGlow.width = _lampGlow.height = 64;
+{ const g=_lampGlow.getContext('2d'), halo=g.createRadialGradient(32,32,0,32,32,32);
+  halo.addColorStop(0,'#fff'); halo.addColorStop(0.22,'#fff'); halo.addColorStop(0.45,'rgba(255,255,255,.35)'); halo.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=halo; g.fillRect(0,0,64,64); }
+const _lampMat = new THREE.MeshBasicMaterial({color:0xffcf7a, map:new THREE.CanvasTexture(_lampGlow), transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending});
 let _lampCount = 0; LAMP_SITES.forEach(s=> _lampCount += s.n);
 const lampInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34,0.34), _lampMat, _lampCount);
 lampInst.frustumCulled = false;

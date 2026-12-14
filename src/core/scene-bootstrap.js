@@ -134,7 +134,7 @@ const fill = new THREE.DirectionalLight(0x8fb1bd, 0.24);
 fill.position.set(-40, 50, -30);
 scene.add(fill);
 
-/* ---------- water (realistic ocean shader) ---------- */
+/* ---------- water: a painted anime sea ---------- */
 // large plane so the far edge sits beyond fog-far (340) and never reveals a hard rectangle
 const waterGeometries = {
   hd: new THREE.PlaneGeometry(960, 960, 80, 80),
@@ -147,8 +147,8 @@ const waterMat = new THREE.ShaderMaterial({
     uTime:{value:0},
     uShallow:{value:new THREE.Color(PALETTE.water)},
     uDeep:{value:new THREE.Color(PALETTE.waterDeep)},
-    uSkyZen:{value:new THREE.Color(0x277fb1)},
-    uSkyHor:{value:new THREE.Color(0xa8d5df)},
+    uSkyZen:{value:new THREE.Color(0x2f7fd0)},
+    uSkyHor:{value:new THREE.Color(0xcdeefa)},
     uSunDir:{value:new THREE.Vector3(0.4, 0.8, 0.3).normalize()},
     uCamPos:{value:new THREE.Vector3()},
     uNight:{value:0},
@@ -208,62 +208,78 @@ const waterMat = new THREE.ShaderMaterial({
     uniform sampler2D uCoastMap;
     uniform vec4 uCoastBounds;
 
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+    }
+    // A flat step whose edge stays one pixel soft at any altitude.
+    float cel(float edge, float value){
+      float w = fwidth(value) * 0.8 + 0.001;
+      return smoothstep(edge - w, edge + w, value);
+    }
+    // The little curved strokes a background painter draws for waves.
+    float strokes(vec2 p, float size, float t){
+      vec2 cell = floor(p / size);
+      float seed = hash(cell);
+      if(seed < 0.62) return 0.0;
+      vec2 f = fract(p / size) - 0.5;
+      f.x -= (hash(cell + 7.3) - 0.5) * 0.4 + sin(t * 0.5 + seed * 20.0) * 0.07;
+      f.y -= (hash(cell + 3.1) - 0.5) * 0.5;
+      float arc = abs(f.y + f.x * f.x * 1.1) * size;
+      float line = 1.0 - smoothstep(0.05, 0.05 + fwidth(arc) * 1.4, arc);
+      float ends = 1.0 - smoothstep(0.08, 0.24, abs(f.x));
+      return line * ends * (0.55 + 0.45 * sin(t * 0.9 + seed * 40.0));
+    }
+
     void main(){
       vec2 oceanPos = vWorldPos.xz;
       vec2 coastUv = (vec2(vWorldPos.x, -vWorldPos.z) - uCoastBounds.xy) / uCoastBounds.zw;
       float coast = texture2D(uCoastMap, coastUv).r;
+      float away = (1.0 - coast) * 7.0;   // world units from the shore
 
-      // Fine wave slopes keep reflections alive even on the lower geometry tier.
       float paintWarp = sin(oceanPos.x * 0.027 + oceanPos.y * 0.019)
         + sin(oceanPos.x * -0.013 + oceanPos.y * 0.041 + uTime * 0.08);
-      float rippleA = oceanPos.x * 0.27 + oceanPos.y * 0.14 + paintWarp * 1.35 + uTime * 0.76;
-      float rippleB = oceanPos.x * -0.19 + oceanPos.y * 0.33 - paintWarp * 0.92 - uTime * 0.58;
-      vec2 detailSlope = vec2(cos(rippleA) * 0.075 - cos(rippleB) * 0.05,
-                              cos(rippleA) * 0.035 + cos(rippleB) * 0.09);
-      vec3 normal = normalize(vNormal + vec3(-detailSlope.x, 0.0, -detailSlope.y));
+      float ragged = (noise(oceanPos * 0.9 + vec2(uTime * 0.12, 0.0)) - 0.5) * 0.8
+        + (noise(oceanPos * 2.7 - vec2(0.0, uTime * 0.2)) - 0.5) * 0.3;
 
-      // Coast distance and slow subsurface variation suggest shallow and deep water.
-      float seabed = sin(oceanPos.x * 0.018 + oceanPos.y * 0.011)
-        * cos(oceanPos.y * 0.021 - oceanPos.x * 0.008) * 0.5 + 0.5;
-      float shallowMix = clamp(coast * 0.82 + seabed * 0.09 + smoothstep(-0.25, 0.28, vH) * 0.16, 0.0, 1.0);
-      vec3 col = mix(uDeep, uShallow, shallowMix);
+      // Flat bands of colour: open sea, the shelf, the shallows.
+      float seabed = noise(oceanPos * 0.045 + paintWarp * 0.4);
+      vec3 col = mix(uDeep, uDeep * 1.18, cel(0.56, seabed));
+      col = mix(col, mix(uDeep, uShallow, 0.45), 1.0 - cel(5.2, away + ragged * 2.2));
+      col = mix(col, uShallow, 1.0 - cel(3.1, away + ragged * 1.4));
+      vec3 lagoon = mix(uShallow, vec3(0.42, 0.86, 0.78) * (1.0 - uNight * 0.8), 0.55);
+      col = mix(col, lagoon, 1.0 - cel(1.55, away + ragged * 0.8));
 
-      // Fresnel — edges brighter (sky reflection)
+      // The sky lies on the water toward the horizon.
       vec3 viewDir = normalize(uCamPos - vWorldPos);
-      float facing = max(dot(viewDir, normal), 0.0);
-      float fresnel = 0.025 + 0.975 * pow(1.0 - facing, 4.2);
-      vec3 reflectedRay = reflect(-viewDir, normal);
-      float reflectedHeight = smoothstep(-0.04, 0.72, reflectedRay.y);
-      vec3 skyReflection = mix(uSkyHor, uSkyZen, reflectedHeight);
-      col = mix(col, skyReflection, 0.09 + fresnel * 0.48);
+      vec3 normal = normalize(vNormal);
+      float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 4.2);
+      vec3 skyReflection = mix(uSkyHor, uSkyZen, 0.35);
+      col = mix(col, skyReflection, fresnel * 0.55);
 
-      // sun specular highlight — softened core so bloom reads as a smooth glow, not flicker
-      vec3 halfDir = normalize(uSunDir + viewDir);
-      float broadSpecular = pow(max(dot(normal, halfDir), 0.0), 46.0);
-      float coreSpecular = pow(max(dot(normal, halfDir), 0.0), 180.0);
-      vec3 sunColour = mix(vec3(1.0, 0.86, 0.62), vec3(0.58, 0.68, 0.92), uNight);
-      col += sunColour * (broadSpecular * 0.34 + coreSpecular * 0.52) * (1.0 - uNight * 0.62);
+      float specular = pow(max(dot(normal, normalize(uSunDir + viewDir)), 0.0), 90.0);
+      col += vec3(1.0, 0.92, 0.7) * cel(0.5, specular + ragged * 0.1) * 0.22 * (1.0 - uNight);
 
-      // foam at wave crests — streaky manga whitecaps
-      float foamNoise = sin(oceanPos.x * 1.18 - oceanPos.y * 0.72 + uTime * 0.46) * 0.5 + 0.5;
-      float shoreFoam = smoothstep(0.10, 0.82, coast) * (0.52 + foamNoise * 0.48);
-      float crestFoam = smoothstep(0.205, 0.305, vH + foamNoise * 0.025);
-      float foam = clamp(shoreFoam * 0.68 + crestFoam * 0.16, 0.0, 0.78);
-      vec3 foamColour = mix(vec3(0.72, 0.92, 0.93), vec3(0.52, 0.64, 0.78), uNight);
-      col = mix(col, foamColour, foam);
+      vec3 white = mix(vec3(0.92, 0.98, 1.0), vec3(0.24, 0.34, 0.52), uNight);
+      float calm = 1.0 - smoothstep(140.0, 330.0, distance(vWorldPos, uCamPos));
+      float waves = max(strokes(oceanPos, 5.5, uTime), strokes(oceanPos + vec2(31.0, 17.0), 9.0, uTime * 0.8));
+      col = mix(col, white, waves * 0.5 * calm * step(1.8, away));
 
-      // subtle darkening in troughs
-      col *= 0.91 + smoothstep(-0.18, 0.02, vH) * 0.09;
+      // Foam: a broken white hem under the cliffs, and a line that rolls in.
+      float hem = 1.0 - cel(1.05, away + ragged * 0.75);
+      float roll = fract(uTime * 0.11 + noise(oceanPos * 0.12));
+      float ring = 1.0 - smoothstep(0.07, 0.17, abs(away + ragged * 0.5 - (2.7 - roll * 1.5)));
+      float foam = clamp(hem + ring * sin(roll * 3.14159) * 0.8, 0.0, 1.0) * step(0.004, coast);
+      col = mix(col, white, foam);
 
-
-
-      // distance fade toward horizon
       float dist = distance(vWorldPos, uCamPos);
-      float horizonFade = smoothstep(175.0, 345.0, dist);
-      col = mix(col, mix(uDeep, uSkyHor, 0.48), horizonFade * 0.72);
-      col *= mix(0.82, 0.68, uNight);
+      col = mix(col, mix(uDeep, uSkyHor, 0.7), smoothstep(190.0, 420.0, dist) * 0.85);
+      col *= 0.96 + smoothstep(-0.2, 0.2, vH) * 0.08;
 
       gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
     }
   `
 });
@@ -294,13 +310,13 @@ applySceneQuality(activeQualityTier);
 const trailHiddenPoint = new THREE.Vector3(0, -100, 0);
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- sky dome — gradient + sun disc + dusk band (manga sky) ---------- */
+/* ---------- sky dome: flat blue washes, hard-edged cumulus, sun disc and dusk band ---------- */
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms:{
-    uZen:{value:new THREE.Color(0x287fb5)},
-    uMid:{value:new THREE.Color(0x68acd0)},
-    uHor:{value:new THREE.Color(0xc5e3e8)},
+    uZen:{value:new THREE.Color(0x2f7fd0)},
+    uMid:{value:new THREE.Color(0x66b6ea)},
+    uHor:{value:new THREE.Color(0xcdeefa)},
     uWarm:{value:0},
     uSunDir:{value:new THREE.Vector3(0.4,0.5,0.3).normalize()},
     uSunI:{value:1},
@@ -369,17 +385,23 @@ const skyMat = new THREE.ShaderMaterial({
       float duskBand = pow(1.0 - h, 4.2) * smoothstep(-0.25, 0.88, sunAzimuth) * uWarm;
       col = mix(col, vec3(1.0, 0.43, 0.19), duskBand * 0.72);
 
-      // Wind-driven multi-scale cloud field projected continuously over the hemisphere.
+      // Cumulus with painted edges: a white body, a lavender shade underneath.
       vec2 cloudP = vec2(dot(d, vec3(4.8, 1.15, 2.35)), dot(d, vec3(-2.6, 0.85, 4.35)));
       cloudP += vec2(uTime * 0.010, uTime * 0.0035);
       float cloudField = fbm(cloudP * 1.45) * 0.76 + fbm(cloudP * 3.15 + 9.4) * 0.24;
-      float cloud = smoothstep(0.76 - uCloudCover * 0.38, 0.82 - uCloudCover * 0.18, cloudField);
-      cloud *= smoothstep(-0.01, 0.12, d.y) * (1.0 - horizonHaze * 0.34);
-      float cloudLight = 0.68 + max(dot(d, uSunDir), 0.0) * 0.32;
-      vec3 cloudDay = mix(vec3(0.58, 0.68, 0.74), vec3(1.0, 0.98, 0.93), cloudLight);
-      vec3 cloudNight = mix(vec3(0.035, 0.055, 0.09), vec3(0.20, 0.25, 0.34), cloudLight);
+      float threshold = 0.79 - uCloudCover * 0.38;
+      float cloud = smoothstep(threshold, threshold + 0.012, cloudField);
+      // Towering banks all round the horizon.
+      vec2 around = normalize(d.xz + vec2(0.0001));
+      float crest = 0.035 + pow(fbm(around * 3.4 + 4.0), 2.0) * 0.3 + fbm(around * 19.0 + d.y * 22.0) * 0.035;
+      float bank = 1.0 - smoothstep(crest - 0.006, crest, d.y);
+      float lit = max(smoothstep(threshold + 0.06, threshold + 0.072, fbm((cloudP + vec2(0.0, 0.14)) * 1.45) * 0.76 + 0.12),
+                      bank * smoothstep(crest - 0.055, crest - 0.047, d.y + fbm(around * 9.0) * 0.03));
+      cloud = max(cloud * smoothstep(0.02, 0.1, d.y), bank);
+      vec3 cloudDay = mix(vec3(0.52, 0.64, 0.86), vec3(1.0, 0.99, 0.96), lit);
+      vec3 cloudNight = mix(vec3(0.02, 0.035, 0.08), vec3(0.07, 0.1, 0.19), lit);
       vec3 cloudColour = mix(cloudDay, cloudNight, uNight);
-      col = mix(col, cloudColour, cloud * mix(0.70, 0.48, uNight));
+      col = mix(col, cloudColour, cloud * mix(0.96, 0.8, uNight));
 
       // Physically small sun disc with a broad atmospheric halo.
       float s = max(dot(d, uSunDir), 0.0);
@@ -389,6 +411,7 @@ const skyMat = new THREE.ShaderMaterial({
       col += vec3(1.0, 0.62, 0.32) * sunHalo * (0.13 + uWarm * 0.22) * uSunI;
 
       gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
     }
   `
 });
@@ -399,14 +422,14 @@ skyDome.renderOrder = -1000;
 scene.add(skyDome);
 // day/night sky palettes (lerped in tickDayNight by nightLevel)
 const SKY_DAY = {
-  zen:new THREE.Color(0x287fb5),
-  mid:new THREE.Color(0x68acd0),
-  hor:new THREE.Color(0xc5e3e8),
+  zen:new THREE.Color(0x2f7fd0),
+  mid:new THREE.Color(0x66b6ea),
+  hor:new THREE.Color(0xcdeefa),
 };
 const SKY_NGT = {
-  zen:new THREE.Color(0x01040c),
-  mid:new THREE.Color(0x071326),
-  hor:new THREE.Color(0x182a3d),
+  zen:new THREE.Color(0x0a1534),
+  mid:new THREE.Color(0x16295a),
+  hor:new THREE.Color(0x304a7c),
 };
 
 
@@ -664,25 +687,6 @@ function _digitTex(txt){
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // Hokage residence emblem — 火 (Fire) on a pale disc with red rim
-function _fireEmblemTex(){
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#f4ece0'; g.beginPath(); g.arc(64,64,60,0,Math.PI*2); g.fill();
-  g.lineWidth = 9; g.strokeStyle = '#b23b2c'; g.beginPath(); g.arc(64,64,53,0,Math.PI*2); g.stroke();
-  g.fillStyle = '#1c1c1c'; g.font = 'bold 80px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('火', 64, 72);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-// wooden signpost board
-function _signTex(txt){
-  const c = document.createElement('canvas'); c.width = 256; c.height = 72;
-  const g = c.getContext('2d');
-  g.fillStyle = '#3a2a18'; g.fillRect(0,0,256,72);
-  g.fillStyle = '#e8dcc0'; g.fillRect(5,5,246,62);
-  g.fillStyle = '#2a1c10'; g.font = 'bold 36px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(txt, 128, 40);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 // Bijuu models from the supplied spiritsMini.js source.
 const spiritMaterial = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
 
@@ -1225,46 +1229,37 @@ function tickAmbient(t, dt){
 
 // territory zones — Voronoi regions give clear borders between nations (3D coords)
 const TERRITORY_ZONES = [
-  { x:-40, z:-14, color:0x5a7a4a, w:1.0 },    // Earth – dark olive
-  { x:-30, z: 12, color:0xc2a060, w:1.0 },     // Wind – sandy tan
-  { x: -5, z: -3, color:0x7aad58, w:1.4 },     // Fire – bright green
-  { x: -4, z:-24, color:0xbcc5ce, w:0.7 },     // Iron – snow gray
-  { x:-24, z:  1, color:0x6a886a, w:0.55 },    // Rain – gray-green
-  { x:-15, z: -8, color:0x82a050, w:0.45 },    // Grass – yellow-green
-  { x:  8, z:-10, color:0x7a9a5a, w:0.45 },    // Sound – muted olive
-  { x:-16, z: 17, color:0x80a058, w:0.4 },     // South valleys
+  { x:-40, z:-14, color:0x9cab62, w:1.0 },    // Earth – dark olive
+  { x:-30, z: 12, color:0xe6bf78, w:1.0 },     // Wind – sandy tan
+  { x: -5, z: -3, color:0x82bd4e, w:1.4 },     // Fire – bright green
+  { x: -4, z:-24, color:0xdfe9f2, w:0.7 },     // Iron – snow gray
+  { x:-24, z:  1, color:0x6f9e7c, w:0.55 },    // Rain – gray-green
+  { x:-15, z: -8, color:0xa3c24e, w:0.45 },    // Grass – yellow-green
+  { x:  8, z:-10, color:0x8cae5c, w:0.45 },    // Sound – muted olive
+  { x:-16, z: 17, color:0x97c056, w:0.4 },     // South valleys
 ];
 
 function territoryColor(x, z){
-  let minD = Infinity, secD = Infinity, best = 0;
+  let minD = Infinity, secD = Infinity, best = 0, next = 0;
   for(let i = 0; i < TERRITORY_ZONES.length; i++){
     const tz = TERRITORY_ZONES[i];
     const d = Math.hypot(x - tz.x, z - tz.z) / tz.w;
-    if(d < minD){ secD = minD; minD = d; best = i; }
-    else if(d < secD) secD = d;
+    if(d < minD){ secD = minD; next = best; minD = d; best = i; }
+    else if(d < secD){ secD = d; next = i; }
   }
   const col = new THREE.Color(TERRITORY_ZONES[best].color);
   // subtle noise texture within territory
   const n = Math.sin(x*0.8)*Math.cos(z*0.7)*0.025;
   col.r += n; col.g += n; col.b += n;
-  // darken near territory borders for clear demarcation
+  // neighbouring countries bleed into one another along their border
   const gap = secD - minD;
-  if(gap < 3.0){
-    const t = gap / 3.0;
-    col.multiplyScalar(0.55 + 0.45 * t); // stronger border darkening
-    // slight desaturation at borders
-    const gray = col.r * 0.3 + col.g * 0.5 + col.b * 0.2;
-    const desat = 1 - (1 - t) * 0.3;
-    col.r = col.r * desat + gray * (1 - desat);
-    col.g = col.g * desat + gray * (1 - desat);
-    col.b = col.b * desat + gray * (1 - desat);
-  }
+  if(gap < 3.0) col.lerp(new THREE.Color(TERRITORY_ZONES[next].color), (1 - gap / 3.0) * 0.5);
   return col;
 }
 
 // What the builders after this one read from it.
 return {
-  _akas, _bijuu, _fireEmblemTex, _signTex, _softTex,
+  _akas, _bijuu, _softTex,
   get activeQualityProfile() { return activeQualityProfile; },
   applySceneQuality, BIJUU, get bloomEnabled() { return bloomEnabled; },
   camera, canvas, coarsePointer, get composer() { return composer; },

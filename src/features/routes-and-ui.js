@@ -23,7 +23,7 @@ export function buildRoutesAndUi({ stage, terrain, actors, canonical }) {
     get _mediaRecorder() { return recorder._mediaRecorder; },
     _recFormatTime: recorder._recFormatTime,
     get _recSeconds() { return recorder._recSeconds; },
-    get _tourTimer() { return tour._tourTimer; },
+    get _tourKind() { return tour._tourKind; },
     applyPhase: core.applyPhase,
     btnLabels: core.btnLabels,
     capturePhoto: core.capturePhoto,

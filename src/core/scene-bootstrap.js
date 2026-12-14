@@ -223,14 +223,14 @@ const waterMat = new THREE.ShaderMaterial({
     float strokes(vec2 p, float size, float t){
       vec2 cell = floor(p / size);
       float seed = hash(cell);
-      if(seed < 0.62) return 0.0;
       vec2 f = fract(p / size) - 0.5;
       f.x -= (hash(cell + 7.3) - 0.5) * 0.4 + sin(t * 0.5 + seed * 20.0) * 0.07;
       f.y -= (hash(cell + 3.1) - 0.5) * 0.5;
       float arc = abs(f.y + f.x * f.x * 1.1) * size;
       float line = 1.0 - smoothstep(0.05, 0.05 + fwidth(arc) * 1.4, arc);
       float ends = 1.0 - smoothstep(0.08, 0.24, abs(f.x));
-      return line * ends * (0.55 + 0.45 * sin(t * 0.9 + seed * 40.0));
+      // No early return: the derivative above must be taken by every pixel of a quad.
+      return step(0.62, seed) * line * ends * (0.55 + 0.45 * sin(t * 0.9 + seed * 40.0));
     }
 
     void main(){

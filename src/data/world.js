@@ -213,7 +213,7 @@ const LOCATIONS = [
     body:"Montagne sacrée des crapauds. Naruto y maîtrise le mode Ermite avant l'invasion de Pain.", strip:[['Arc','Senjutsu'],['Épisodes','152–175'],['Étape','04']]},
   {id:'iron', name:'Pays du Fer', ja:'鉄の国', nation:'Samouraï', elt:'—', x:-4, z:24, kind:'minor',
     body:"Montagnes enneigées gouvernées par les samouraïs sous Mifune. Sommet des Cinq Kage. Naruto y plaide pour Sasuke.", strip:[['Arc','Sommet 5 Kage'],['Épisodes','197–214'],['Étape','05']],
-    camera:{distance:42,targetY:4.0,elevation:0.4,orbit:-0.22}},
+    camera:{distance:38,targetY:3.4,elevation:0.62,orbit:-0.22}},
   {id:'turtle', name:'Île Tortue', ja:'島亀', nation:'Refuge Kumo', elt:'Eau', x:48, z:18, kind:'minor',
     body:"Tortue géante au large de Kumo. Confinement de Naruto pour maîtriser Kurama dans la Chute de la Vérité.", strip:[['Arc','Jinchūriki'],['Épisodes','243–275'],['Étape','06']]},
   {id:'battlefield', name:'Champ de bataille', ja:'忍界大戦', nation:'Front allié', elt:'—', x:33, z:18, kind:'battle',

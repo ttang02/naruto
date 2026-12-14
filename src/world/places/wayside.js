@@ -20,10 +20,22 @@ export function buildHamlet(home, { count, scale = 1, roof, wall, snow = false, 
     const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8, size = (0.3 + r() * 0.12) * scale;
     if (placed.some(([px, pz, ps]) => Math.hypot(x - px, z - pz) < size + ps)) continue;
     placed.push([x, z, size]);
-    const y = height(x, z) - 0.04;
-    batch.add('stone', walls(size * 1.8, 0.5, size * 1.4), 0xa89e8a, x, y - 0.18, z, a);
-    house(batch, x, y + 0.07, z, { w: size * 1.65, d: size * 1.25, h: size * (1.05 + r() * 0.5), rise: size * 0.72, wall: wall ?? SIDING[placed.length % 4], roof: roofs[placed.length % 3], ry: Math.atan2(-x, -z) + (r() - 0.5) * 0.4 });
-    if (snow) batch.add('flat', new THREE.BoxGeometry(size * 1.2, 0.07, size * 0.3), 0xf6fbff, x, y + 0.07 + size * (1.05 + 0.72), z, Math.atan2(-x, -z));
+    // The house and its plinth share one footprint and one heading. The floor
+    // sits at the mean of the ground under the four corners, and the plinth
+    // runs down to the lowest of them: on a slope only the downhill half of
+    // the drop shows, instead of a block turned across the house.
+    const w = size * 1.65, d2 = size * 1.25, tall = size * (1.05 + r() * 0.5), ry = Math.atan2(-x, -z) + (r() - 0.5) * 0.4;
+    const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => {
+      const lx = sx * w * 0.53, lz = sz * d2 * 0.53;
+      return height(x + lx * Math.cos(ry) + lz * Math.sin(ry), z - lx * Math.sin(ry) + lz * Math.cos(ry));
+    });
+    // A bank too steep for a footing is left to the trees: another spot is tried.
+    if (Math.max(...corners) - Math.min(...corners) > 0.45) { placed.pop(); continue; }
+    const floor = corners.reduce((sum, c) => sum + c, 0) / 4 + 0.03, low = Math.min(...corners) - 0.1;
+    batch.add('stone', walls(w * 1.06, floor - low, d2 * 1.06), 0xa89e8a, x, (floor + low) / 2, z, ry);
+    house(batch, x, floor, z, { w, d: d2, h: tall, rise: size * 0.72, wall: wall ?? SIDING[placed.length % 4], roof: roofs[placed.length % 3], ry });
+    const y = floor - 0.07;
+    if (snow) batch.add('flat', new THREE.BoxGeometry(size * 1.2, 0.07, size * 0.3), 0xf6fbff, x, y + 0.07 + tall + size * 0.72, z, Math.atan2(-x, -z));
   }
   const y = height(0, 0);
   batch.add('stone', drum(0.34 * scale, 0.46 * scale, 0.6, 10, 0.3, 0.3), 0xb4aa94, 0, y + 0.2, 0);

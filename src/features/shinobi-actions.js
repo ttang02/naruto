@@ -51,12 +51,27 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
     return dayNight.mode;
   }
 
+  // One tour runs at a time: asking for the other one switches to it.
+  const tourRunning = (kind) => ui._tourKind === kind;
+  function toggleTour(kind) {
+    const starting = !tourRunning(kind);
+    starting ? startTour(kind) : stopTour();
+    closeCenter();
+    return starting;
+  }
+
   const actions = [
     {
       id: 'guided-tour', group: 'explorer', label: 'Tour guidé', icon: 'route',
       description: 'Visiter automatiquement les grands villages.',
-      run: () => { const starting = !ui._tourTimer; starting ? startTour() : stopTour(); closeCenter(); return starting; },
-      isActive: () => Boolean(ui._tourTimer), stateLabel: () => ui._tourTimer ? 'EN COURS' : '',
+      run: () => toggleTour('villages'),
+      isActive: () => tourRunning('villages'), stateLabel: () => tourRunning('villages') ? 'EN COURS' : '',
+    },
+    {
+      id: 'localities-tour', group: 'explorer', label: 'Tour des localités', icon: 'route',
+      description: 'Parcourir les petits pays, repaires et lieux du récit, de Tanzaku à la neige.',
+      run: () => toggleTour('localities'),
+      isActive: () => tourRunning('localities'), stateLabel: () => tourRunning('localities') ? 'EN COURS' : '',
     },
     {
       id: 'geopolitics', group: 'explorer', label: 'Géopolitique', icon: 'map',

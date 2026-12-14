@@ -17,8 +17,10 @@ const percent = () => page.run("parseInt(document.getElementById('route-pct').te
 const search = () => page.run('location.search');
 const world = (expression) => page.run(`await import('/src/data/world.js').then(({ LOCATIONS, ROUTES }) => (${expression}))`);
 
-/* Where the blue dot of Sasuke is on the minimap, or null. */
-const sasukeBlip = () => page.run(`(() => {
+/* Where the blue dot of Sasuke is on the minimap, or null. The dots of Sakura
+   and Kakashi are painted after his: while the three stand together at the
+   start they cover it, so null is an answer to ask again, not a failure. */
+const SASUKE_BLIP = `(() => {
   const canvas = document.getElementById('minimap-canvas');
   const { data, width } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   let x = 0, y = 0, n = 0;
@@ -26,7 +28,7 @@ const sasukeBlip = () => page.run(`(() => {
     if (data[i] === 74 && data[i + 1] === 144 && data[i + 2] === 200) { x += (i / 4) % width; y += Math.floor(i / 4 / width); n++; }
   }
   return n ? { x: x / n, y: y / n } : null;
-})()`);
+})()`;
 
 const openCenter = (view) => page.run(`window.dispatchEvent(new CustomEvent('naruto:center-open', { detail: { view: '${view}' } }))`);
 
@@ -95,12 +97,14 @@ describe('phase and route', { timeout: 120000 }, () => {
   test('Sasuke walks his own route on the minimap', async () => {
     await page.click('.chip[data-phase="p1"]');
     await page.waitFor("document.getElementById('minimap').classList.contains('is-visible')");
-    await page.sleep(300);
-    const start = await sasukeBlip();
-    await page.sleep(2500);
-    const end = await sasukeBlip();
-    assert.ok(start && end, 'his dot is on the minimap');
-    assert.ok(Math.hypot(end.x - start.x, end.y - start.y) > 2, `his dot moved from ${JSON.stringify(start)} to ${JSON.stringify(end)}`);
+    // Looked for until it shows, then until it has gone somewhere: a fixed
+    // wait would land on the moment his dot is under the other two.
+    const start = await page.waitFor(SASUKE_BLIP, { what: 'his dot on the minimap' });
+    // His route is long: a few pixels is walking, not the dot shifting under a neighbour.
+    await page.waitFor(`(() => {
+      const now = ${SASUKE_BLIP};
+      return now && Math.hypot(now.x - ${start.x}, now.y - ${start.y}) > 5;
+    })()`, { what: `his dot to move away from ${JSON.stringify(start)}` });
   });
 
   test('the space bar starts the route again', async () => {
@@ -180,6 +184,48 @@ describe('places', { timeout: 60000 }, () => {
     await page.run('document.activeElement?.blur()');
     await page.key('l');
     assert.equal(await labelsOpacity(), '1');
+  });
+
+  test('the tour of the localities starts at Tanzaku, and the other tour takes over from it', async () => {
+    const name = (id) => world(`LOCATIONS.find((l) => l.id === ${JSON.stringify(id)}).name`);
+    const dossier = (title) => page.waitFor(`document.getElementById('dossier-title').textContent === ${JSON.stringify(title)}`, { what: `the dossier of ${title}` });
+    // The whole-world view plays no route: a checkpoint of one would take the dossier from the tour.
+    await page.click('.chip[data-phase="all"]');
+    try {
+      await useCommand('explorer', 'localities-tour');
+      await dossier(await name('tanzaku'));
+      assert.equal((await centerAction('explorer', 'localities-tour')).active, true);
+      assert.equal((await centerAction('explorer', 'guided-tour')).active, false);
+
+      // Asking for the villages while the localities walk switches to them.
+      await useCommand('explorer', 'guided-tour');
+      await dossier(await name('konoha'));
+      assert.equal((await centerAction('explorer', 'guided-tour')).active, true);
+      assert.equal((await centerAction('explorer', 'localities-tour')).active, false);
+    } finally {
+      // The tour moves the selection on a timer: put it back for the next scenarios.
+      if ((await centerAction('explorer', 'guided-tour')).active) await useCommand('explorer', 'guided-tour');
+      if ((await centerAction('explorer', 'localities-tour')).active) await useCommand('explorer', 'localities-tour');
+    }
+    assert.equal((await centerAction('explorer', 'guided-tour')).active, false);
+    assert.equal((await centerAction('explorer', 'localities-tour')).active, false);
+  });
+
+  test('the tour button offers the tour taken last', async () => {
+    const label = () => page.run("document.getElementById('tour-btn').textContent");
+    try {
+      await useCommand('explorer', 'localities-tour');
+      await useCommand('explorer', 'localities-tour');
+      assert.equal(await label(), '▶ Tour des localités');
+      // The button is hidden in the plain map view, where the Center runs the tours: click it in code.
+      await page.run("document.getElementById('tour-btn').click()");
+      assert.equal((await centerAction('explorer', 'localities-tour')).active, true);
+    } finally {
+      if ((await centerAction('explorer', 'localities-tour')).active) await useCommand('explorer', 'localities-tour');
+      await useCommand('explorer', 'guided-tour');
+      await useCommand('explorer', 'guided-tour');
+    }
+    assert.equal(await label(), '▶ Tour guidé');
   });
 });
 

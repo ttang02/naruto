@@ -150,6 +150,8 @@ export function serpent(home, batch, points, { radius = 0.24, color = 0xb7a5b8, 
 export const banner = (character, cloth, ink = '#f8efd6') => canvasTexture(128, 256, (g) => {
   g.fillStyle = cloth; g.fillRect(0, 0, 128, 256);
   g.strokeStyle = ink; g.lineWidth = 7; g.strokeRect(9, 9, 110, 238);
-  g.fillStyle = ink; g.font = '700 84px "Yu Mincho","MS Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  [...character].forEach((one, i, all) => g.fillText(one, 64, 128 + (i - (all.length - 1) / 2) * 100));
+  // Three characters or more are drawn smaller, so none runs off the cloth.
+  const step = Math.min(100, 216 / [...character].length);
+  g.fillStyle = ink; g.font = `700 ${Math.round(Math.min(84, step - 6))}px "Yu Mincho","MS Mincho",serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [...character].forEach((one, i, all) => g.fillText(one, 64, 128 + (i - (all.length - 1) / 2) * step));
 }, { repeat: false });

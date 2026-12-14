@@ -10,6 +10,7 @@ import { buildTaki, buildKusa, buildOto } from './places/hidden.js';
 import { buildIronHall, buildSnowCitadel } from './places/north.js';
 import { buildUzushio } from './places/seaside.js';
 import { buildYuga } from './places/sanctuaries.js';
+import { buildTanzaku, buildTenchiBridge, buildUchihaHideout } from './places/story.js';
 import { buildShrine, buildWatchPost, buildCamp, buildFarm, buildCart } from './places/wayside.js';
 import { dayNight } from '../core/day-night.js';
 import { NarutoKonohaPlan } from '../data/konoha-plan.js';
@@ -173,6 +174,12 @@ export function buildSecondaryWorld({ stage, terrain }) {
     buildYuga(inn);
   }
 
+  function createStoryPlaces(){
+    buildTanzaku(...locality('Tanzaku - pleasure town and castle','Tanzaku - lanterns and signs',-1,9.8));
+    buildTenchiBridge(...locality('Tenchi bridge - ravine crossing','Tenchi bridge - ravine growth',-23.5,-16));
+    buildUchihaHideout(...locality('Uchiha hideout - ruined hall','Uchiha hideout - black flames',6,14.5));
+  }
+
   createAmegakure();
   createKusa();
   createTaki();
@@ -181,6 +188,7 @@ export function buildSecondaryWorld({ stage, terrain }) {
   createIronSummit();
   createSnowCitadel();
   createYuga();
+  createStoryPlaces();
 
   const MICRO={torii:buildShrine,watch:buildWatchPost,farm:buildFarm,camp:buildCamp};
   [

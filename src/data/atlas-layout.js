@@ -84,6 +84,9 @@ const VILLAGE_SITES = [
   {x:-9,  z:10.5, r:5,  level:1.7},   // Fire Temple
   {x:-54, z:-14, r:7,   level:1.0},   // Shikkotsu
   {x:20,  z:-3,  r:4.5, level:1.0},   // eastern hamlet
+  {x:-1,  z:9.8, r:5,   level:1.15},  // Tanzaku, level with Konoha's painted floor
+  {x:-23.5, z:-16, r:5.5, level:0.9}, // Tenchi ravine
+  {x:6,   z:14.5, r:5,  level:1.15},  // Uchiha hideout
 ];
 
 /* Ground the four hidden villages keep to themselves (world x, z): scattered
@@ -103,6 +106,7 @@ const PLACE_CLEARINGS = [
   [-24, -1, 6], [-19, -8, 3.4], [-15, 8, 4.6], [4.2, -21.2, 3.5], [22, 6, 5], [-4, -17.5, 5.4], [-15, -40, 5.4], [9.4, -16, 3.5],
   [-12, 17, 4.4], [-9, 10.5, 3.4], [-54, -14, 4.4], [20, -3, 2.8], [74, -8, 3.4], [92, -4, 3], [-3.5, 38, 3], [8, 56, 3.2], [31, 48, 2.6],
   [-31, 4, 2.4], [-50, -8, 3.2], [-28, -22, 3], [27, -17, 2.6], [20, -3, 3.2],
+  [-1, 9.8, 4], [-23.5, -16, 5], [6, 14.5, 4],
 ];
 const inClearing = (x, z) => inVillage(x, z) || PLACE_CLEARINGS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r);
 

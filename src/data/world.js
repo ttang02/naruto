@@ -149,7 +149,7 @@ const LOCATIONS = [
   {id:'lbl-hi', ja:'火', size:'mega', x:6, z:5, type:'glyph'},
   {id:'lbl-kaze', ja:'風', size:'mega', x:-28, z:-15, type:'glyph'},
   {id:'lbl-tani', ja:'谷川', size:'mid', x:-16, z:-19, type:'glyph'},
-  {id:'lbl-tanzaku', ja:'短冊街', size:'mid', x:-2, z:-7, type:'glyph'},
+  {id:'lbl-tanzaku', ja:'短冊街', size:'mid', x:-1, z:-9.8, type:'glyph'},
   {id:'lbl-shimo', ja:'霜', size:'big', x:4, z:22, type:'glyph'},
   {id:'lbl-shinobi', ja:'忍', size:'mid', x:32, z:20, type:'glyph'},
   {id:'lbl-momo', ja:'桃', size:'big', x:-22, z:-7, type:'glyph'},
@@ -206,8 +206,9 @@ const LOCATIONS = [
     camera:{distance:42,targetY:4.2,elevation:0.4,orbit:0.22}},
   {id:'valley-end', name:'Vallée de la Fin', ja:'終末の谷', nation:'Frontière du Son', elt:'—', x:11, z:11, kind:'battle',
     body:"Statues colossales de Hashirama et Madara surplombent la cascade. Première rupture entre Naruto et Sasuke à la frontière du Pays du Son.", strip:[['Arc','Récupération'],['Épisodes','107–135'],['Issue','Rupture']]},
-  {id:'tenchi', name:'Pont Tenchi', ja:'天地橋', nation:'Pays de l\'Herbe', elt:'—', x:-22, z:9, kind:'minor',
-    body:"Pont frontalier où Yamato, déguisé en Sasori, rencontre l'espion Kabuto pour le compte de l'équipe Kakashi. Premier vrai affrontement de la Partie II contre Orochimaru et Sasuke.", strip:[['Arc','Pont Tenchi'],['Épisodes','33–53'],['Étape','03']]},
+  {id:'tenchi', name:'Pont Tenchi', ja:'天地橋', nation:'Pays de l\'Herbe', elt:'—', x:-23.5, z:16, kind:'minor',
+    body:"Pont frontalier où Yamato, déguisé en Sasori, rencontre l'espion Kabuto pour le compte de l'équipe Kakashi. Premier vrai affrontement de la Partie II contre Orochimaru et Sasuke.", strip:[['Arc','Pont Tenchi'],['Épisodes','33–53'],['Étape','03']],
+    camera:{distance:27,targetY:3.0,elevation:0.5,orbit:0.16}},
   {id:'myoboku', name:'Mont Myōboku', ja:'妙木山', nation:'Sanctuaire crapaud', elt:'Senjutsu', x:-12, z:-17, kind:'minor',
     body:"Montagne sacrée des crapauds. Naruto y maîtrise le mode Ermite avant l'invasion de Pain.", strip:[['Arc','Senjutsu'],['Épisodes','152–175'],['Étape','04']]},
   {id:'iron', name:'Pays du Fer', ja:'鉄の国', nation:'Samouraï', elt:'—', x:-4, z:24, kind:'minor',
@@ -219,8 +220,9 @@ const LOCATIONS = [
     body:"Lignes de front de la Quatrième Grande Guerre Ninja. Confrontation finale contre Madara, Obito, puis Kaguya.", strip:[['Arc','4ème Guerre'],['Épisodes','276–479'],['Étape','07']]},
   {id:'fire-temple', name:'Temple du Feu', ja:'火の寺', nation:'Pays du Feu', elt:'Feu', x:-9, z:-11, kind:'minor',
     body:"Monastère gardé par les moines du Pays du Feu. Asuma Sarutobi y tombe face aux immortels Hidan et Kakuzu de l'Akatsuki ; l'équipe 10 les venge.", strip:[['Arc','Immortels'],['Épisodes','72–88'],['Étape','03']]},
-  {id:'uchiha-hideout', name:'Repaire Uchiha', ja:'うちは隠れ家', nation:'Frontière du Son', elt:'—', x:4, z:-14, kind:'battle',
-    body:"Ancien repaire d'Orochimaru. Sasuke absorbe son maître puis traque et défait Itachi ; la vérité sur le massacre du clan Uchiha est révélée.", strip:[['Arc','Poursuite Itachi'],['Épisodes','113–143'],['Étape','04']]},
+  {id:'uchiha-hideout', name:'Repaire Uchiha', ja:'うちは隠れ家', nation:'Frontière du Son', elt:'—', x:6, z:-14.5, kind:'battle',
+    body:"Ancien repaire d'Orochimaru. Sasuke absorbe son maître puis traque et défait Itachi ; la vérité sur le massacre du clan Uchiha est révélée.", strip:[['Arc','Poursuite Itachi'],['Épisodes','113–143'],['Étape','04']],
+    camera:{distance:25,targetY:2.6,elevation:0.48,orbit:-0.14}},
   {id:'earth-boruto', name:'Pays de la Terre', ja:'土の国', nation:'Diplomatie', elt:'Terre', x:-30, z:8, kind:'minor',
     body:"Crise diplomatique autour de la disparition de Mitsuki. Naruto, Hokage, y intervient en médiateur.", strip:[['Arc','Boruto'],['Épisodes','—'],['Étape','08']]},
   // — Les trois terres sages (les Trois Voies du Senjutsu) —
@@ -287,7 +289,7 @@ const SASUKE_ROUTES = {
 };
 
 // helper add Tanzaku as a referenced point (was glyph only):
-LOCATIONS.push({id:'tanzaku', name:'Tanzaku Quarters', ja:'短冊街', nation:'Pays du Feu (frontière)', elt:'—', x:-2, z:-7, kind:'minor', body:"Cité de jeu et de loisirs où Naruto, accompagné de Jiraiya, retrouve Tsunade. Première démonstration aboutie du Rasengan.", strip:[['Arc','Tsunade'],['Épisodes','81–100'],['Étape','03']]});
+LOCATIONS.push({id:'tanzaku', name:'Tanzaku Quarters', ja:'短冊街', nation:'Pays du Feu (frontière)', elt:'—', x:-1, z:-9.8, camera:{distance:26,targetY:2.2,elevation:0.62,orbit:0.1}, kind:'minor', body:"Cité de jeu et de loisirs où Naruto, accompagné de Jiraiya, retrouve Tsunade. Première démonstration aboutie du Rasengan.", strip:[['Arc','Tsunade'],['Épisodes','81–100'],['Étape','03']]});
 
 /* ---------- bootstrap ---------- */
 

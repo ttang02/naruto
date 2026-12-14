@@ -84,6 +84,16 @@ export function buildWaveVillage(main, detail) {
     g.fillStyle = '#e4cf9a'; g.fillRect(-5, -5, 10, 10);
     speckle(g, random, 4.6, ['rgba(244,228,182,.75)', 'rgba(188,160,112,.45)', 'rgba(128,156,92,.35)'], 380, 0.2);
     g.strokeStyle = '#c2a474'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-3.4, 1.8); g.quadraticCurveTo(0, 0.3, 4.4, 2.6); g.stroke();
+    // The creek the boats lie in, with its wet edge and a line of foam.
+    const shore = () => { g.beginPath(); g.moveTo(-5, 1.15); g.bezierCurveTo(-3.6, 1.35, -3.5, 2.35, -1.8, 2.55); g.bezierCurveTo(-0.2, 2.75, 0.8, 2.7, 1.7, 5); };
+    const water = (grow, color) => { shore(); g.lineTo(-5, 5); g.closePath(); g.fillStyle = color; g.fill(); g.strokeStyle = color; g.lineWidth = grow; shore(); g.stroke(); };
+    water(0.5, '#bda06c'); water(0.05, '#48a4c0');
+    g.strokeStyle = 'rgba(240,253,255,.9)'; g.lineWidth = 0.07; shore(); g.stroke();
+    g.lineWidth = 0.04;
+    for (let i = 0; i < 22; i++) {
+      const x = -4.2 + random() * 4.8, z = 3.0 + random() * 1.5;
+      g.beginPath(); g.arc(x, z - 0.1, 0.09 + random() * 0.1, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
+    }
   } });
 
   // Weathered shacks, none of them rich, along the lane.

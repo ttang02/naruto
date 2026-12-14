@@ -335,6 +335,7 @@ function bridges() {
 const FOREST = Object.freeze({ rx: 17, rz: 14 });
 const CLEARINGS = Object.freeze([
   { id: 'takigakure', x: -15, z: 8, r: 4.4 },
+  { id: 'tanzaku', x: -1, z: 9.8, r: 4 },
   { id: 'kusagakure', x: -19, z: -8, r: 3 },
   { id: 'yugakure', x: 8, z: -17, r: 2.4 },
   { id: 'valley-of-the-end', x: 11, z: -11, r: 3.9 },

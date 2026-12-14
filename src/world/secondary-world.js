@@ -457,7 +457,7 @@
     const ringScale=0.8+(time*0.48%1)*1.8;
     amePulse.scale.setScalar(ringScale);
     amePulseMat.opacity=0.42*(1-(time*0.48%1));
-    smokeMat.opacity=0.24*(1-nightLevel*0.25);
+    smokeMat.opacity=0.24*(1-dayNight.level*0.25);
   }
 
   detailLayer.visible=false;

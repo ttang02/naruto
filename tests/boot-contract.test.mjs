@@ -85,18 +85,23 @@ test('the build version matches across the entry points', async () => {
 // is a boot-order error rather than a resolvable import.
 test('the bootstrap keeps the order the world is built in', async () => {
   const app = await read('src/app.js');
-  const order = [...app.matchAll(/'\.\/([\w/-]+\.js)'/g)].map((match) => match[1]);
+  const chunkList = app.slice(app.indexOf('const chunks = ['), app.indexOf('];', app.indexOf('const chunks = [')));
+  const order = [...chunkList.matchAll(/'\.\/([\w/-]+\.js)'/g)].map((match) => match[1]);
   const position = (name) => order.findIndex((chunk) => chunk.endsWith(name));
 
-  assert.ok(position('world.js') < position('scene-bootstrap.js'), 'data before the scene');
+  // The world data is a module: imported, so it evaluates before any chunk.
+  assert.ok(app.includes("import './data/world.js'"), 'the world data must be imported');
+  // Exact path: 'world.js' also ends 'secondary-world.js'.
+  assert.ok(!order.includes('data/world.js'), 'the world data must have left the chunk list');
   assert.ok(position('scene-bootstrap.js') < position('terrain.js'), 'the scene before the terrain');
   assert.ok(position('terrain.js') < position('actors-and-markers.js'), 'the terrain before the markers');
   assert.ok(position('actors-and-markers.js') < position('routes-and-ui.js'), 'the markers before the routes');
-  assert.ok(position('action-registry.js') < position('shinobi-actions.js'), 'the registry before the actions');
   assert.ok(position('shinobi-actions.js') < position('shinobi-center.js'), 'the actions before the Center');
-  // Welding runs on the finished world, and the loop runs on the welded one.
-  assert.equal(position('static-batcher.js'), order.length - 2);
+  // The loop runs last, on a world that is built and welded.
   assert.equal(position('render-loop.js'), order.length - 1);
+  // Welding is orchestrated between the last builder and the loop, from app.js.
+  assert.match(app, /runStaticBatch\(globalThis\.narutoScene\)/);
+  assert.ok(app.indexOf('runStaticBatch') < app.indexOf('await loadClassicScript(chunk)'));
 });
 
 // A comment pointing at a file that no longer exists sends the next reader

@@ -17,7 +17,6 @@ function curveBetween(a, b){
 
 let activeRoute = null;
 let routeProgress = 0;
-let routeAnimating = false;
 let routeStartT = 0;
 
 const sasukeGroup = new THREE.Group();
@@ -115,14 +114,14 @@ function buildRoute(phaseKey){
 
 function startRouteAnim(){
   if(!activeRoute) return;
-  routeAnimating = true;
+  journeyState.animating = true;
   routeProgress = 0;
   routeStartT = performance.now();
   activeRoute.line.geometry.setDrawRange(0, 0);
   activeRoute.tube.visible = false;
-  narutoT = 0;
-  prevNarutoT = 0;
-  narutoWalking = true;
+  journeyState.t = 0;
+  journeyState.previousT = 0;
+  journeyState.walking = true;
   naruto.visible = true;
   // clear trail for fresh start
   trailPts.length = 0;
@@ -152,7 +151,7 @@ function startRouteAnim(){
   lastNarutoPos = null;
   distValEl.textContent = '0';
   // reset transformation to base form
-  currentForm = ''; // force re-apply
+  journeyState.form = ''; // force re-apply
   applyTransformation('base');
 }
 
@@ -355,12 +354,10 @@ try {
   }
 } catch (_) {}
 
+// The ladder lives in the journal policy, which the Carnet view also reads.
+// Two copies of it drifted apart once already.
 function discoveryRank(count, total){
-  const ratio = total ? count / total : 0;
-  if(ratio >= 1) return 'Hokage';
-  if(ratio >= 0.66) return 'Jōnin';
-  if(ratio >= 0.33) return 'Chūnin';
-  return 'Genin';
+  return NarutoJournalPolicy.rankFor(total ? count / total : 0).label;
 }
 
 function updateDiscoveryUI(){
@@ -388,30 +385,11 @@ function markLocationDiscovered(id){
   updateDiscoveryUI();
 }
 
-// extra lore per location (signature jutsu + emblematic ninja) — enriches dossier
-const LORE = {
-  konoha:{jutsu:'Rasengan',hero:'Naruto · Sasuke'},
-  suna:{jutsu:'Sable absolu',hero:'Gaara'},
-  iwa:{jutsu:'Style Poussière',hero:'Ōnoki'},
-  kumo:{jutsu:'Armure Foudre',hero:'Killer Bee · A'},
-  kiri:{jutsu:'Brume meurtrière',hero:'Zabuza · Mei'},
-  'valley-end':{jutsu:'Rasengan vs Chidori',hero:'Naruto vs Sasuke'},
-  myoboku:{jutsu:'Mode Ermite',hero:'Jiraiya · Fukasaku'},
-  battlefield:{jutsu:'Susanoo · Bijūdama',hero:'Madara · Kaguya'},
-};
-
-// element → kanji + color, for the Kage medallion in the dossier
-const ELKANJI = {
-  Feu:{k:'火',c:'#c15a2c'}, Vent:{k:'風',c:'#c2a060'}, Terre:{k:'土',c:'#7a6a4a'},
-  Foudre:{k:'雷',c:'#d4a838'}, Eau:{k:'水',c:'#4a90b0'},
-};
-
 /* ---------- perf HUD overlay ---------- */
 const perfHud = document.createElement('div');
 perfHud.id = 'perf-hud';
 document.body.appendChild(perfHud);
 let perfVisible = false;
-let perfFps = 0;
 const journey = {
   title: $('#journey-title'),
   sub: $('#journey-sub'),
@@ -600,6 +578,18 @@ function showTip(loc){
   tipEl.hidden = false;
 }
 function hideTip(){ tipEl.hidden = true; }
+
+/* The map markers announce rather than call, so this file can load after the
+   one that builds them without either having to know about the other. */
+window.addEventListener('naruto:place-activated', event => {
+  const id = event.detail?.id;
+  if (id) selectLocation(id, true);
+});
+window.addEventListener('naruto:place-entered', event => {
+  const loc = LOCATIONS.find(l => l.id === event.detail?.id);
+  if (loc) showTip(loc);
+});
+window.addEventListener('naruto:place-left', () => hideTip());
 window.addEventListener('pointermove', e=>{
   if(tipEl.hidden) return;
   tipEl.style.left = e.clientX + 'px';
@@ -647,7 +637,7 @@ canvas.addEventListener('click', e=>{
     let o = bHits[0].object;
     while(o && !_bijuu.some(b=>b.m===o||b.overviewProxy===o)) o = o.parent;
     const hit = _bijuu.find(b=>b.m===o||b.overviewProxy===o);
-    if(hit){ window._lastBijuu = hit; flyTo(hit.m.position.clone(), 24); showBijuuToast(hit, hit.no); fireBijudama(hit); questFound(hit.no); return; }
+    if(hit){ window._lastBijuu = hit; flyTo(hit.m.position.clone(), 24); showBijuuToast(hit, hit.no); window.dispatchEvent(new CustomEvent('naruto:bijuu-struck', { detail: { bijuu: hit } })); questFound(hit.no); return; }
   }
   // Akatsuki cloud click → open that battle-site dossier
   const aHits = ray.intersectObjects(_akas.map(a=>a.m), false);
@@ -746,8 +736,8 @@ btnLabels.addEventListener('click', ()=>{
 
 const btnFollow = $('#btn-follow');
 btnFollow.addEventListener('click', ()=>{
-  followNaruto = !followNaruto;
-  btnFollow.setAttribute('aria-pressed', followNaruto ? 'true':'false');
+  journeyState.following = !journeyState.following;
+  btnFollow.setAttribute('aria-pressed', journeyState.following ? 'true':'false');
 });
 
 /* ---------- ambient sound (Web Audio synth — no assets) ---------- */
@@ -859,7 +849,7 @@ const routePctEl = document.getElementById('route-pct');
 const speedSlider = document.getElementById('speed-slider');
 if(speedSlider){
   speedSlider.addEventListener('input', e=>{
-    routeSpeed = parseFloat(e.target.value);
+    journeyState.speed = parseFloat(e.target.value);
   });
 }
 
@@ -1139,7 +1129,7 @@ function drawMinimap(){
     ctx.strokeStyle = 'rgba(217,117,72,0.7)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    const drawn = Math.floor(narutoT * activeRoute.points.length);
+    const drawn = Math.floor(journeyState.t * activeRoute.points.length);
     for(let i = 0; i < drawn; i++){
       const p = activeRoute.points[i];
       const px = MINI_W/2 + p.x * MINI_SCALE;
@@ -1266,7 +1256,7 @@ let travelledDist = 0;
 let lastNarutoPos = null;
 
 function tickDistCounter(){
-  if(!naruto.visible || !narutoWalking){
+  if(!naruto.visible || !journeyState.walking){
     lastNarutoPos = null;
     return;
   }
@@ -1292,19 +1282,18 @@ const _cycleHemiColor = new THREE.Color();
 const _cycleBackgroundColor = new THREE.Color();
 const _cycleWaterColor = new THREE.Color();
 
-let nightLevel = 0;  // 0 = day … 1 = deep night (drives lamps / moonlight / beacons)
 function tickDayNight(t){
   // manual override — forces the clock to a fixed point in the 60s cycle before anything else runs
-  if(dayNightMode === 'day') t = 6;
-  else if(dayNightMode === 'night') t = 38;
+  if(dayNight.mode === 'day') t = 6;
+  else if(dayNight.mode === 'night') t = 38;
   // 60-second full cycle: 0-20s day, 20-30s dusk, 30-50s night, 50-60s dawn
   const cycle = (t % 60) / 60;
   // global night factor
-  if(cycle < 0.33) nightLevel = 0;
-  else if(cycle < 0.45) nightLevel = (cycle-0.33)/0.12*0.5;
-  else if(cycle < 0.55) nightLevel = 0.5 + (cycle-0.45)/0.10*0.5;
-  else if(cycle < 0.78) nightLevel = 1;
-  else nightLevel = 1 - (cycle-0.78)/0.22;
+  if(cycle < 0.33) dayNight.level = 0;
+  else if(cycle < 0.45) dayNight.level = (cycle-0.33)/0.12*0.5;
+  else if(cycle < 0.55) dayNight.level = 0.5 + (cycle-0.45)/0.10*0.5;
+  else if(cycle < 0.78) dayNight.level = 1;
+  else dayNight.level = 1 - (cycle-0.78)/0.22;
   let hemiColor, bgColor;
   if(cycle < 0.33){
     // day
@@ -1352,14 +1341,14 @@ function tickDayNight(t){
   else { const k=(cycle-0.78)/0.22; _cycleWaterColor.copy(waterNight).lerp(waterDay, k); }
   waterMat.uniforms.uShallow.value.copy(_cycleWaterColor);
   waterMat.uniforms.uDeep.value.copy(_cycleWaterColor).multiplyScalar(0.26);
-  waterMat.uniforms.uNight.value = nightLevel;
+  waterMat.uniforms.uNight.value = dayNight.level;
   // sky dome — lerp day↔night, warm band peaks mid-transition (dusk + dawn)
-  skyMat.uniforms.uZen.value.copy(SKY_DAY.zen).lerp(SKY_NGT.zen, nightLevel);
-  skyMat.uniforms.uMid.value.copy(SKY_DAY.mid).lerp(SKY_NGT.mid, nightLevel);
-  skyMat.uniforms.uHor.value.copy(SKY_DAY.hor).lerp(SKY_NGT.hor, nightLevel);
-  skyMat.uniforms.uWarm.value = Math.pow(Math.sin(Math.PI * Math.min(1, nightLevel)), 2);
-  skyMat.uniforms.uSunI.value = 1 - nightLevel;
-  skyMat.uniforms.uNight.value = nightLevel;
+  skyMat.uniforms.uZen.value.copy(SKY_DAY.zen).lerp(SKY_NGT.zen, dayNight.level);
+  skyMat.uniforms.uMid.value.copy(SKY_DAY.mid).lerp(SKY_NGT.mid, dayNight.level);
+  skyMat.uniforms.uHor.value.copy(SKY_DAY.hor).lerp(SKY_NGT.hor, dayNight.level);
+  skyMat.uniforms.uWarm.value = Math.pow(Math.sin(Math.PI * Math.min(1, dayNight.level)), 2);
+  skyMat.uniforms.uSunI.value = 1 - dayNight.level;
+  skyMat.uniforms.uNight.value = dayNight.level;
   waterMat.uniforms.uSkyZen.value.copy(skyMat.uniforms.uZen.value);
   waterMat.uniforms.uSkyHor.value.copy(skyMat.uniforms.uHor.value);
 }
@@ -1415,11 +1404,11 @@ const _lampRefl = [];
 scene.add(lampReflInst);
 
 function tickNight(t){
-  _lampMat.opacity = nightLevel * (0.78 + Math.sin(t*3)*0.12);   // lamps fade in + flicker
-  _lampReflMat.opacity = nightLevel * (0.35 + Math.sin(t*2.3)*0.14); // sea reflections shimmer
+  _lampMat.opacity = dayNight.level * (0.78 + Math.sin(t*3)*0.12);   // lamps fade in + flicker
+  _lampReflMat.opacity = dayNight.level * (0.35 + Math.sin(t*2.3)*0.14); // sea reflections shimmer
   const bp = 0.32 + Math.abs(Math.sin(t*1.6))*0.5;               // beacon pulse
   for(const b of _beacons){ b.material.opacity = bp; const sc=1+Math.sin(t*1.6)*0.13; b.scale.set(sc,sc,sc); }
-  for(const pl of _moonLights) pl.intensity = nightLevel * 1.7;   // moonlight at night
+  for(const pl of _moonLights) pl.intensity = dayNight.level * 1.7;   // moonlight at night
 }
 
 /* ---------- night sky: starfield + occasional shooting star ---------- */
@@ -1436,16 +1425,16 @@ const shootStar = new THREE.Mesh(new THREE.PlaneGeometry(4,0.12), shootMat); sho
 if(passiveMotionEnabled) scene.add(shootStar);
 let _shootT = 3+Math.random()*6, _shootDur = 0;
 function tickSky(t, dt){
-  starMat.opacity = nightLevel * 0.8;
+  starMat.opacity = dayNight.level * 0.8;
   stars.position.copy(camera.position);
   moon.position.copy(camera.position).addScaledVector(SKY_MOON_DIR, 350);
   moonHalo.position.copy(moon.position);
-  const moonVisibility = Math.min(1, Math.max(0, (nightLevel - 0.08) / 0.48));
+  const moonVisibility = Math.min(1, Math.max(0, (dayNight.level - 0.08) / 0.48));
   moon.material.opacity = moonVisibility;
   moonHalo.material.opacity = moonVisibility * 0.26;
   moon.visible = moonHalo.visible = moonVisibility > 0.01;
   if(!passiveMotionEnabled) return;
-  if(nightLevel > 0.6 && _shootDur <= 0){
+  if(dayNight.level > 0.6 && _shootDur <= 0){
     _shootT -= dt;
     if(_shootT <= 0){ _shootDur = 0.9;
       shootStar.position.set(-30+Math.random()*60, 42+Math.random()*14, -20+Math.random()*40);
@@ -1494,8 +1483,8 @@ const _lant = [];
 for(let i=0;i<NLANT;i++) _lant.push({x:LANT.x+(Math.random()-0.5)*9, z:-LANT.z+(Math.random()-0.5)*9, y:1.6+Math.random()*9, sp:0.45+Math.random()*0.6, sw:Math.random()*6});
 if(passiveMotionEnabled) scene.add(lanternInst);
 function tickLanterns(t, dt){
-  if(nightLevel <= 0.05){ if(lanternMat.opacity!==0) lanternMat.opacity = 0; return; }
-  lanternMat.opacity = nightLevel * 0.95;
+  if(dayNight.level <= 0.05){ if(lanternMat.opacity!==0) lanternMat.opacity = 0; return; }
+  lanternMat.opacity = dayNight.level * 0.95;
   for(let i=0;i<NLANT;i++){
     const p=_lant[i]; p.y += p.sp*dt; if(p.y > 12.5) p.y = 1.6;
     _lantD.position.set(p.x + Math.sin(t*0.5+p.sw)*0.3, p.y, p.z + Math.cos(t*0.4+p.sw)*0.3);
@@ -1518,7 +1507,7 @@ const _aurora = [];
 }
 function tickAurora(t){
   for(const a of _aurora){
-    a.m.material.opacity = nightLevel*(0.18 + 0.12*Math.sin(t*0.6+a.ph));
+    a.m.material.opacity = dayNight.level*(0.18 + 0.12*Math.sin(t*0.6+a.ph));
     a.m.position.x = 35 + Math.sin(t*0.15+a.ph)*1.5;
     a.m.rotation.z = Math.sin(t*0.2+a.ph)*0.08;
   }
@@ -1703,7 +1692,6 @@ recBtn.addEventListener('click', ()=>{
 });
 
 /* ---------- manual day/night override ---------- */
-let dayNightMode = 'day'; // stable illustrated-atlas lighting; controls can still cycle modes
 const daynightBtn = document.createElement('button');
 daynightBtn.id = 'daynight-btn';
 daynightBtn.textContent = '☀ Jour';
@@ -1711,12 +1699,12 @@ daynightBtn.setAttribute('aria-label', 'Basculer jour / nuit');
 daynightBtn.style.cssText = 'position:fixed;left:466px;top:18px;z-index:67;padding:7px 13px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(20,16,10,.7);color:#f6eeda;font:600 12px system-ui;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)';
 document.body.appendChild(daynightBtn);
 function _daynightLabel(){
-  if(dayNightMode === 'day') return '☀ Jour';
-  if(dayNightMode === 'night') return '🌙 Nuit';
+  if(dayNight.mode === 'day') return '☀ Jour';
+  if(dayNight.mode === 'night') return '🌙 Nuit';
   return '🔄 Cycle';
 }
 daynightBtn.addEventListener('click', ()=>{
-  dayNightMode = dayNightMode === 'auto' ? 'day' : dayNightMode === 'day' ? 'night' : 'auto';
+  dayNight.mode = dayNight.mode === 'auto' ? 'day' : dayNight.mode === 'day' ? 'night' : 'auto';
   daynightBtn.textContent = _daynightLabel();
 });
 
@@ -1807,25 +1795,25 @@ const qualityButtons = [...qualityControl.querySelectorAll('[data-quality]')];
 function syncQualityUI(){
   const resolved = getSceneQualityTier().toUpperCase();
   qualityButtons.forEach(button => {
-    const selected = button.dataset.quality === qualityMode;
+    const selected = button.dataset.quality === renderState.quality;
     button.setAttribute('aria-pressed', String(selected));
-    button.title = selected && qualityMode === 'auto' ? `AUTO · ${resolved}` : '';
+    button.title = selected && renderState.quality === 'auto' ? `AUTO · ${resolved}` : '';
   });
   qualityControl.dataset.resolved = resolved;
 }
 
 function setQualityMode(mode, { persist = true } = {}){
-  qualityMode = qualityPolicy.normalizeMode(mode);
+  renderState.quality = qualityPolicy.normalizeMode(mode);
   if(persist){
-    try { localStorage.setItem('naruto.quality', qualityMode); } catch (_) {}
+    try { localStorage.setItem('naruto.quality', renderState.quality); } catch (_) {}
   }
   const tier = qualityPolicy.selectInitialTier({
-    mode: qualityMode,
+    mode: renderState.quality,
     width: innerWidth,
     coarsePointer,
     devicePixelRatio,
   });
-  adaptiveQualityState = qualityPolicy.createAdaptiveState({ mode: qualityMode, initialTier: tier });
+  renderState.adaptive = qualityPolicy.createAdaptiveState({ mode: renderState.quality, initialTier: tier });
   applySceneQuality(tier);
   syncQualityUI();
 }
@@ -1833,5 +1821,5 @@ function setQualityMode(mode, { persist = true } = {}){
 qualityButtons.forEach(button => {
   button.addEventListener('click', () => setQualityMode(button.dataset.quality));
 });
-setQualityMode(QUALITY_MODES.includes(qualityMode) ? qualityMode : 'auto', { persist: false });
+setQualityMode(QUALITY_MODES.includes(renderState.quality) ? renderState.quality : 'auto', { persist: false });
 

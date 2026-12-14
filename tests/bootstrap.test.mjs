@@ -32,28 +32,25 @@ test('local modules are cache-busted and the development server disables stale r
   assert.match(server, /'Cache-Control': 'no-store'/);
 });
 
-test('Shinobi Center modules load after world features and before the render loop', async () => {
+test('the policies are modules and the Center still loads after the world', async () => {
   const app = await readFile(new URL('src/app.js', root), 'utf8');
-  const worldIndex = app.indexOf('./features/world-effects.js');
-  const cinematicIndex = app.indexOf('./features/cinematic-controller.js');
-  const actionIndex = app.indexOf('./features/action-registry.js');
-  const missionIndex = app.indexOf('./features/mission-policy.js');
-  const mediaIndex = app.indexOf('./features/media-policy.js');
-  const inventoryIndex = app.indexOf('./features/shinobi-actions.js');
-  const missionsIndex = app.indexOf('./features/missions.js');
-  const centerIndex = app.indexOf('./features/shinobi-center.js');
-  const renderIndex = app.indexOf('./core/render-loop.js');
+  const chunks = app.slice(app.indexOf('const chunks = ['), app.indexOf('];', app.indexOf('const chunks = [')));
 
-  for (const index of [worldIndex, cinematicIndex, actionIndex, missionIndex, mediaIndex, inventoryIndex, missionsIndex, centerIndex, renderIndex]) {
-    assert.notEqual(index, -1);
+  /* The policy modules no longer sit in the chunk list: `app.js` imports them,
+     so they evaluate before its body and therefore before any classic chunk.
+     What still needs ordering is what still shares a lexical scope. */
+  for (const module of [
+    './features/action-registry.js', './features/mission-policy.js', './features/media-policy.js',
+    './features/missions.js', './features/journal-policy.js', './core/quality-policy.js',
+  ]) {
+    assert.ok(app.includes(`import '${module}'`), `${module} must be imported, not loaded as a chunk`);
+    assert.ok(!chunks.includes(module), `${module} must have left the chunk list`);
   }
-  assert.ok(worldIndex < actionIndex);
-  assert.ok(worldIndex < cinematicIndex);
-  assert.ok(cinematicIndex < actionIndex);
-  assert.ok(actionIndex < missionIndex);
-  assert.ok(missionIndex < mediaIndex);
-  assert.ok(mediaIndex < inventoryIndex);
-  assert.ok(inventoryIndex < missionsIndex);
-  assert.ok(missionsIndex < centerIndex);
-  assert.ok(centerIndex < renderIndex);
+
+  const at = (path) => chunks.indexOf(path);
+  assert.ok(at('./features/world-effects.js') > -1 && at('./core/render-loop.js') > -1);
+  assert.ok(at('./features/world-effects.js') < at('./features/cinematic-controller.js'));
+  assert.ok(at('./features/cinematic-controller.js') < at('./features/shinobi-actions.js'));
+  assert.ok(at('./features/shinobi-actions.js') < at('./features/shinobi-center.js'));
+  assert.ok(at('./features/shinobi-center.js') < at('./core/render-loop.js'));
 });

@@ -3,17 +3,21 @@ const labelsRoot = document.getElementById('labels');
 
 const qualityPolicy = globalThis.NarutoQualityPolicy;
 const passiveMotionEnabled = false;
-let qualityMode = 'auto';
-try { qualityMode = qualityPolicy.normalizeMode(localStorage.getItem('naruto.quality')); } catch (_) {}
+try { renderState.quality = qualityPolicy.normalizeMode(localStorage.getItem('naruto.quality')); } catch (_) {}
 const coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 let activeQualityTier = qualityPolicy.selectInitialTier({
-  mode: qualityMode,
+  mode: renderState.quality,
   width: innerWidth,
   coarsePointer,
   devicePixelRatio,
 });
 let activeQualityProfile = qualityPolicy.PROFILES[activeQualityTier];
-let adaptiveQualityState = qualityPolicy.createAdaptiveState({ mode: qualityMode, initialTier: activeQualityTier });
+/* The adaptive controller is created here, not lazily: the render loop calls
+   pushFrame on the very first frame under the auto tier. */
+renderState.adaptive = qualityPolicy.createAdaptiveState({
+  mode: renderState.quality,
+  initialTier: activeQualityTier,
+});
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, activeQualityProfile.pixelRatioCap));
@@ -52,6 +56,11 @@ labelRenderer.domElement.style.pointerEvents = 'none';
 labelsRoot.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
+/* A classic script's top-level `const` lives in the shared lexical scope, not
+   on the global object, so a module cannot see it. `app.js` orchestrates the
+   static batch once the world is built and needs the scene by name until this
+   file becomes a module too (docs/modules-es.md). */
+globalThis.narutoScene = scene;
 scene.background = new THREE.Color(PALETTE.bg);
 scene.fog = new THREE.Fog(PALETTE.bg, 145, 360);
 
@@ -276,11 +285,6 @@ function getSceneQualityTier(){ return activeQualityTier; }
 applySceneQuality(activeQualityTier);
 const trailHiddenPoint = new THREE.Vector3(0, -100, 0);
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let nextMediumTick = 0;
-let nextSlowTick = 0;
-document.addEventListener('visibilitychange', () => {
-  prevTime = clock.getElapsedTime();
-});
 
 /* ---------- sky dome — gradient + sun disc + dusk band (manga sky) ---------- */
 const skyMat = new THREE.ShaderMaterial({

@@ -521,11 +521,10 @@ const FORMS = {
   rikudo:{ eye:0xf0c030, hair:0xffd060, hairEmit:0xf0c838, hairEI:0.7, body:0xf0c040,
            aura:0xffd060, label:'六道仙人モード' },
 };
-let currentForm = 'base';
 
 function applyTransformation(formKey){
-  if(formKey === currentForm) return;
-  currentForm = formKey;
+  if(formKey === journeyState.form) return;
+  journeyState.form = formKey;
   const f = FORMS[formKey];
   const m = naruto.userData.mats;
   m.eyeM.color.setHex(f.eye);
@@ -686,11 +685,6 @@ function tickPulseRings(){
   }
 }
 
-let narutoT = 0;
-let narutoWalking = false;
-let prevNarutoT = 0;
-let routeSpeed = 1.0;
-let followNaruto = false;
 
 /* burst particles at checkpoints */
 const burstGroup = new THREE.Group();
@@ -766,17 +760,23 @@ LOCATIONS.filter(l => l.kind).forEach(loc=>{
 
   markerObjs.set(loc.id, { dom: wrap, world: hit, data: loc, obj });
 
+  /* The marker says what happened to it; the dossier and the tooltip decide
+     what that means. Calling them directly made this file depend on one that
+     loads after it — half of the cycle (docs/modules-es.md). */
+  const announce = (name) => window.dispatchEvent(
+    new CustomEvent(name, { detail: { id: loc.id } }),
+  );
   wrap.addEventListener('click', e=>{
     e.stopPropagation();
-    selectLocation(loc.id, true);
+    announce('naruto:place-activated');
   });
   wrap.addEventListener('mouseenter', ()=>{
     wrap.classList.add('is-hover');
-    showTip(loc);
+    announce('naruto:place-entered');
   });
   wrap.addEventListener('mouseleave', ()=>{
     wrap.classList.remove('is-hover');
-    hideTip();
+    announce('naruto:place-left');
   });
 });
 

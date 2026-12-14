@@ -41,7 +41,7 @@ de l'ajouter à `ADDON_ENTRIES` puis de relancer `npm run vendor`.
 npm test
 ```
 
-142 tests exécutés par le lanceur intégré de Node (`node --test`). Ce sont des
+148 tests exécutés par le lanceur intégré de Node (`node --test`). Ce sont des
 tests de contrat : ils lisent les sources et vérifient les invariants qui ne
 survivent pas à une relecture visuelle — budgets géométriques, ordre de
 chargement, LOD, structure ARIA, jetons de thème, règles de fusion des
@@ -65,10 +65,18 @@ transition de phase — pas seulement leurs durées CSS.
 ## Architecture
 
 Pas de bundler. `index.html` charge `src/app.js` en module ES ; celui-ci importe
-Three.js et GSAP, les publie sur `window`, puis charge les modules de `chunks`
-en scripts classiques, dans l'ordre. Les scripts classiques partagent une portée
-lexicale globale : c'est ce qui permet à un module d'appeler `controls`,
-`camera` ou `startTour` définis par un autre sans système d'import.
+Three.js, GSAP et **douze modules du projet**, puis charge les quatorze fichiers
+restants de `chunks` en scripts classiques, dans l'ordre.
+
+Ces quatorze-là partagent encore une portée lexicale globale : c'est ce qui
+permet à l'un d'appeler `controls`, `camera` ou `startTour` définis par un autre
+sans import. C'est aussi ce qu'on est en train de démonter —
+[docs/modules-es.md](docs/modules-es.md) tient le plan, l'état mesuré et les
+raisons pour lesquelles une conversion mécanique échouerait.
+
+```bash
+node scripts/module-graph.mjs   # le graphe réel, ses cycles, ses budgets
+```
 
 | Dossier | Rôle |
 | --- | --- |

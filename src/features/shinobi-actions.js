@@ -18,9 +18,9 @@
   }
 
   function cycleDayNight() {
-    dayNightMode = dayNightMode === 'auto' ? 'day' : dayNightMode === 'day' ? 'night' : 'auto';
+    dayNight.mode = dayNight.mode === 'auto' ? 'day' : dayNight.mode === 'day' ? 'night' : 'auto';
     daynightBtn.textContent = _daynightLabel();
-    return dayNightMode;
+    return dayNight.mode;
   }
 
   const actions = [
@@ -155,42 +155,42 @@
     {
       id: 'day-night', group: 'world', label: 'Lumière du monde', icon: 'sun',
       description: 'Alterner cycle automatique, jour et nuit.',
-      run: cycleDayNight, stateLabel: () => dayNightMode.toUpperCase(),
+      run: cycleDayNight, stateLabel: () => dayNight.mode.toUpperCase(),
     },
     {
       id: 'quality-auto', group: 'world', label: 'Qualité automatique', icon: 'spark',
       description: 'Adapter le rendu aux performances mesurées.',
-      run: () => setQualityMode('auto'), isActive: () => qualityMode === 'auto',
+      run: () => setQualityMode('auto'), isActive: () => renderState.quality === 'auto',
     },
     {
       id: 'quality-hd', group: 'world', label: 'Qualité HD', icon: 'spark',
       description: 'Privilégier les détails sur les appareils rapides.',
-      run: () => setQualityMode('hd'), isActive: () => qualityMode === 'hd',
+      run: () => setQualityMode('hd'), isActive: () => renderState.quality === 'hd',
     },
     {
       id: 'quality-eco', group: 'world', label: 'Qualité ECO', icon: 'spark',
       description: 'Réduire les effets pour améliorer la fluidité.',
-      run: () => setQualityMode('eco'), isActive: () => qualityMode === 'eco',
+      run: () => setQualityMode('eco'), isActive: () => renderState.quality === 'eco',
     },
     {
       id: 'form-base', group: 'world', label: 'Naruto classique', icon: 'target',
       description: 'Revenir à la tenue et au chakra de base.',
-      run: () => applyTransformation('base'), isActive: () => currentForm === 'base',
+      run: () => applyTransformation('base'), isActive: () => journeyState.form === 'base',
     },
     {
       id: 'form-sage', group: 'world', label: 'Mode Ermite', icon: 'target',
       description: 'Activer les marques et l’aura du Mont Myōboku.',
-      run: () => applyTransformation('sage'), isActive: () => currentForm === 'sage',
+      run: () => applyTransformation('sage'), isActive: () => journeyState.form === 'sage',
     },
     {
       id: 'form-kyubi', group: 'world', label: 'Chakra de Kurama', icon: 'target',
       description: 'Envelopper Naruto dans le chakra du Kyūbi.',
-      run: () => applyTransformation('kyubi'), isActive: () => currentForm === 'kyubi',
+      run: () => applyTransformation('kyubi'), isActive: () => journeyState.form === 'kyubi',
     },
     {
       id: 'form-rikudo', group: 'world', label: 'Ermite des Six Chemins', icon: 'target',
       description: 'Activer la forme acquise durant la guerre.',
-      run: () => applyTransformation('rikudo'), isActive: () => currentForm === 'rikudo',
+      run: () => applyTransformation('rikudo'), isActive: () => journeyState.form === 'rikudo',
     },
   ];
 

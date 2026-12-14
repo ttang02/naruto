@@ -1,4 +1,18 @@
-﻿// vecteur de travail réutilisé chaque frame (évite deux allocations par frame dans le chemin chaud)
+﻿/* The frame clock and the frame counter belong to the loop that reads them.
+   They were declared in world-effects.js, which made the first chunk of the
+   boot depend on the last one for a visibilitychange handler — the shortest
+   edge in the five-file cycle, and the easiest to cut (docs/modules-es.md). */
+const clock = new THREE.Clock();
+let prevTime = 0;
+let _frame = 0;
+
+/* Coming back to a backgrounded tab must not hand the loop a delta covering
+   the whole time it was away. */
+document.addEventListener('visibilitychange', () => {
+  prevTime = clock.getElapsedTime();
+});
+
+// vecteur de travail réutilisé chaque frame (évite deux allocations par frame dans le chemin chaud)
 const _perpVec = new THREE.Vector3();
 
 function tick(){
@@ -16,8 +30,8 @@ function tick(){
   skyMat.uniforms.uTime.value = t;
   skyDome.position.copy(camera.position);
 
-  if(qualityMode === 'auto' && _frame > 120){
-    const nextTier = adaptiveQualityState.pushFrame(dt * 1000);
+  if(renderState.quality === 'auto' && _frame > 120){
+    const nextTier = renderState.adaptive.pushFrame(dt * 1000);
     if(nextTier){
       applySceneQuality(nextTier);
       syncQualityUI();
@@ -25,27 +39,27 @@ function tick(){
   }
 
   // dynamic shadow only while naruto is actively walking / route animating
-  if(routeAnimating || narutoWalking){
+  if(journeyState.animating || journeyState.walking){
     renderer.shadowMap.needsUpdate = true;
   }
 
   // route draw
-  if(routeAnimating && activeRoute){
+  if(journeyState.animating && activeRoute){
     const elapsed = frameNow - routeStartT;
-    const dur = 8500 / routeSpeed;
+    const dur = 8500 / journeyState.speed;
     const k = Math.min(1, elapsed/dur);
     const eased = 1 - Math.pow(1 - k, 3);
     const count = Math.floor(eased * activeRoute.total);
     activeRoute.line.geometry.setDrawRange(0, count);
     if(sasukeRoute) sasukeRoute.line.geometry.setDrawRange(0, Math.floor(eased * sasukeRoute.total));
-    narutoT = eased;
+    journeyState.t = eased;
     // update progress bar
     const pct = Math.round(eased * 100);
     routeFillEl.style.transform = `scaleX(${eased})`;
     routePctEl.textContent = pct + '%';
     if(k >= 1){
-      routeAnimating = false;
-      narutoWalking = false;
+      journeyState.animating = false;
+      journeyState.walking = false;
       // hide HUD after completion
       setTimeout(()=>{
         routeProgressEl.classList.remove('is-visible');
@@ -69,7 +83,7 @@ function tick(){
     const stops = activeRoute.data.stops.length;
     for(let i=1;i<stops;i++){
       const f = i/(stops-1);
-      if(prevNarutoT < f && narutoT >= f){
+      if(journeyState.previousT < f && journeyState.t >= f){
         const pp = activeRoute.curve.getPointAt(Math.min(0.999, f));
         emitBurst(pp, activeRoute.color.getHex());
         emitPulse(pp, activeRoute.color.getHex());
@@ -90,7 +104,7 @@ function tick(){
         triggerShake(0.3);
       }
     }
-    prevNarutoT = narutoT;
+    journeyState.previousT = journeyState.t;
   }
 
   // burst particle animation
@@ -114,24 +128,24 @@ function tick(){
 
   // naruto motion along curve
   if(activeRoute && activeRoute.curve){
-    const tt = Math.min(0.999, Math.max(0.001, narutoT));
+    const tt = Math.min(0.999, Math.max(0.001, journeyState.t));
     const p = activeRoute.curve.getPointAt(tt);
     const tan = activeRoute.curve.getTangentAt(tt);
     naruto.rotation.y = Math.atan2(tan.x, tan.z);
-    const bob = narutoWalking ? Math.sin(t*7)*0.10 : Math.sin(t*2.4)*0.04;
+    const bob = journeyState.walking ? Math.sin(t*7)*0.10 : Math.sin(t*2.4)*0.04;
     naruto.position.set(p.x, 1.3 + bob, p.z);
     // update trail
-    updateTrail(naruto.position, narutoWalking, dt);
+    updateTrail(naruto.position, journeyState.walking, dt);
     // Sasuke walks his OWN divergent route (synced progress)
     if(sasuke.visible && sasukeRoute){
-      const st = Math.min(0.999, Math.max(0.001, narutoT));
+      const st = Math.min(0.999, Math.max(0.001, journeyState.t));
       const sp = sasukeRoute.curve.getPointAt(st);
       const stan = sasukeRoute.curve.getTangentAt(st);
-      const sbob = narutoWalking ? Math.sin(t*7 + 1.0)*0.10 : Math.sin(t*2.4 + 1.0)*0.04;
+      const sbob = journeyState.walking ? Math.sin(t*7 + 1.0)*0.10 : Math.sin(t*2.4 + 1.0)*0.04;
       sasuke.rotation.y = Math.atan2(stan.x, stan.z);
       sasuke.position.set(sp.x, 1.3 + sbob, sp.z);
       if(sasuke.userData.armL && sasuke.userData.armR){
-        const sw = narutoWalking ? Math.sin(t*7 + 1.0)*0.55 : Math.sin(t*1.8)*0.05;
+        const sw = journeyState.walking ? Math.sin(t*7 + 1.0)*0.55 : Math.sin(t*1.8)*0.05;
         sasuke.userData.armL.rotation.x = sw;
         sasuke.userData.armR.rotation.x = -sw;
         sasuke.userData.armL.rotation.z = 0.18;
@@ -142,16 +156,16 @@ function tick(){
     sakuraChar.visible = naruto.visible && team7Enabled;
     kakashiChar.visible = naruto.visible && team7Enabled;
     if(sakuraChar.visible){
-      const kt = Math.min(0.999, Math.max(0.001, narutoT - 0.012));
+      const kt = Math.min(0.999, Math.max(0.001, journeyState.t - 0.012));
       const kp = activeRoute.curve.getPointAt(kt);
       const ktan = activeRoute.curve.getTangentAt(kt);
       const perp = _perpVec.set(ktan.z, 0, -ktan.x);
       if(perp.lengthSq() > 1e-8) perp.normalize();
-      const kbob = narutoWalking ? Math.sin(t*7 + 0.6)*0.10 : Math.sin(t*2.4 + 0.6)*0.04;
+      const kbob = journeyState.walking ? Math.sin(t*7 + 0.6)*0.10 : Math.sin(t*2.4 + 0.6)*0.04;
       sakuraChar.rotation.y = Math.atan2(ktan.x, ktan.z);
       sakuraChar.position.set(kp.x + perp.x*-1.6, 1.3 + kbob, kp.z + perp.z*-1.6);
       if(sakuraChar.userData.armL && sakuraChar.userData.armR){
-        const sw = narutoWalking ? Math.sin(t*7 + 0.6)*0.55 : Math.sin(t*1.8 + 0.6)*0.05;
+        const sw = journeyState.walking ? Math.sin(t*7 + 0.6)*0.55 : Math.sin(t*1.8 + 0.6)*0.05;
         sakuraChar.userData.armL.rotation.x = sw;
         sakuraChar.userData.armR.rotation.x = -sw;
         sakuraChar.userData.armL.rotation.z = 0.18;
@@ -159,16 +173,16 @@ function tick(){
       }
     }
     if(kakashiChar.visible){
-      const kt = Math.min(0.999, Math.max(0.001, narutoT - 0.024));
+      const kt = Math.min(0.999, Math.max(0.001, journeyState.t - 0.024));
       const kp = activeRoute.curve.getPointAt(kt);
       const ktan = activeRoute.curve.getTangentAt(kt);
       const perp = _perpVec.set(ktan.z, 0, -ktan.x);
       if(perp.lengthSq() > 1e-8) perp.normalize();
-      const kbob = narutoWalking ? Math.sin(t*7 + 1.4)*0.10 : Math.sin(t*2.4 + 1.4)*0.04;
+      const kbob = journeyState.walking ? Math.sin(t*7 + 1.4)*0.10 : Math.sin(t*2.4 + 1.4)*0.04;
       kakashiChar.rotation.y = Math.atan2(ktan.x, ktan.z);
       kakashiChar.position.set(kp.x + perp.x*1.6, 1.3 + kbob, kp.z + perp.z*1.6);
       if(kakashiChar.userData.armL && kakashiChar.userData.armR){
-        const sw = narutoWalking ? Math.sin(t*7 + 1.4)*0.55 : Math.sin(t*1.8 + 1.4)*0.05;
+        const sw = journeyState.walking ? Math.sin(t*7 + 1.4)*0.55 : Math.sin(t*1.8 + 1.4)*0.05;
         kakashiChar.userData.armL.rotation.x = sw;
         kakashiChar.userData.armR.rotation.x = -sw;
         kakashiChar.userData.armL.rotation.z = 0.18;
@@ -176,12 +190,12 @@ function tick(){
       }
     }
     // camera follow option
-    if(followNaruto && naruto.visible){
+    if(journeyState.following && naruto.visible){
       controls.target.lerp(naruto.position, 0.06);
     }
     // arm swing + breathing animations
     if(naruto.userData.armL && naruto.userData.armR){
-      if(narutoWalking){
+      if(journeyState.walking){
         const sw = Math.sin(t*7) * 0.55;
         naruto.userData.armL.rotation.x = sw;
         naruto.userData.armR.rotation.x = -sw;
@@ -209,11 +223,11 @@ function tick(){
   // perf HUD — rolling-average FPS + draw calls + triangles (skip entirely when hidden)
   if(perfVisible){
     const instFps = dt > 0 ? 1 / dt : 0;
-    perfFps += (instFps - perfFps) * 0.1; // rolling average
+    renderState.fps += (instFps - renderState.fps) * 0.1; // rolling average
     if(_frame % 10 === 0){
       const calls = renderer.info.render.calls;
       const tris = Math.round(renderer.info.render.triangles / 1000);
-      perfHud.textContent = `${Math.round(perfFps)} FPS · ${calls} calls · ${tris}k tris`;
+      perfHud.textContent = `${Math.round(renderState.fps)} FPS · ${calls} calls · ${tris}k tris`;
     }
   }
 
@@ -235,8 +249,8 @@ function tick(){
   tickLore(t, dt);
   tickConstellations(t);
 
-  if(frameNow >= nextMediumTick){
-    nextMediumTick = frameNow + 66;
+  if(frameNow >= renderState.nextMediumTick){
+    renderState.nextMediumTick = frameNow + 66;
     tickProximityGlow();
     tickDistCounter();
     drawMinimap();
@@ -261,8 +275,8 @@ function tick(){
     }
   }
 
-  if(frameNow >= nextSlowTick){
-    nextSlowTick = frameNow + 250;
+  if(frameNow >= renderState.nextSlowTick){
+    renderState.nextSlowTick = frameNow + 250;
     tickClock(t);
   }
   if(flyAnim) flyAnim(frameNow);

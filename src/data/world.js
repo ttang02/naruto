@@ -291,3 +291,58 @@ LOCATIONS.push({id:'tanzaku', name:'Tanzaku Quarters', ja:'短冊街', nation:'P
 
 /* ---------- bootstrap ---------- */
 
+/* The world data is a module now: nothing here reads anything else, which is
+   what made it the first of the five-file tangle to come out (step 2 of
+   docs/modules-es.md). The classic chunks still read these as bare names, so
+   they stay on the global object until the loader goes.  */
+export {
+  PALETTE,
+  expandPoly,
+  smoothPoly,
+  naturalizePoly,
+  coast,
+  POLY_MAIN,
+  POLY_KUMO,
+  POLY_MIZU,
+  POLY_KIRI_ISLANDS,
+  POLY_S_ISLAND,
+  POLY_GLACIER_W,
+  POLY_GLACIER_E,
+  POLY_WATER_SPINE,
+  POLY_BAMBOO_EAST,
+  POLY_TEA_PENINSULA,
+  POLY_FROST_FANG,
+  POLY_SEA_COUNTRY,
+  POLY_MOON_COUNTRY,
+  ovalPoly,
+  POLY_ATLAS_ISLANDS,
+  LOCATIONS,
+  ROUTES,
+  SASUKE_ROUTES,
+};
+
+Object.assign(globalThis, {
+  PALETTE,
+  expandPoly,
+  smoothPoly,
+  naturalizePoly,
+  coast,
+  POLY_MAIN,
+  POLY_KUMO,
+  POLY_MIZU,
+  POLY_KIRI_ISLANDS,
+  POLY_S_ISLAND,
+  POLY_GLACIER_W,
+  POLY_GLACIER_E,
+  POLY_WATER_SPINE,
+  POLY_BAMBOO_EAST,
+  POLY_TEA_PENINSULA,
+  POLY_FROST_FANG,
+  POLY_SEA_COUNTRY,
+  POLY_MOON_COUNTRY,
+  ovalPoly,
+  POLY_ATLAS_ISLANDS,
+  LOCATIONS,
+  ROUTES,
+  SASUKE_ROUTES,
+});

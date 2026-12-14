@@ -80,9 +80,9 @@ function tickDuo(){
   if(duoHud.style.display === 'none' && !on) return;
   duoHud.style.display = on ? 'flex' : 'none';
   if(!on) return;
-  const np = Math.round(narutoT*100);
+  const np = Math.round(journeyState.t*100);
   _duoN.textContent = np + '%';
-  _duoS.textContent = Math.max(0, Math.round((narutoT - SASUKE_LAG)*100)) + '%';
+  _duoS.textContent = Math.max(0, Math.round((journeyState.t - SASUKE_LAG)*100)) + '%';
   const km = Math.round(naruto.position.distanceTo(sasuke.position) * 18);
   _duoD.textContent = km + ' km';
 }
@@ -111,8 +111,8 @@ function _syncScrubStep(progress){
 let _scrubbing = false;
 function applyScrub(v){
   if(!activeRoute) return;
-  routeAnimating = false;
-  narutoT = v; prevNarutoT = v;          // no checkpoint bursts while scrubbing
+  journeyState.animating = false;
+  journeyState.t = v; journeyState.previousT = v;          // no checkpoint bursts while scrubbing
   activeRoute.line.geometry.setDrawRange(0, Math.floor(v * activeRoute.total));
   if(sasukeRoute) sasukeRoute.line.geometry.setDrawRange(0, Math.floor(v * sasukeRoute.total));
   const pct = Math.round(v*100);
@@ -128,10 +128,10 @@ function tickScrub(){
   scrubHud.style.display = on ? 'flex' : 'none';
   if(!on) return;
   if(!_scrubbing){                  // follow the auto-animation
-    _scrub.value = narutoT;
-    _scrubPct.textContent = Math.round(narutoT*100) + '%';
+    _scrub.value = journeyState.t;
+    _scrubPct.textContent = Math.round(journeyState.t*100) + '%';
   }
-  _syncScrubStep(_scrubbing ? parseFloat(_scrub.value) : narutoT);
+  _syncScrubStep(_scrubbing ? parseFloat(_scrub.value) : journeyState.t);
 }
 
 /* ---------- War mode — 4th Great Ninja War: armies converge on the battlefield ---------- */
@@ -418,6 +418,14 @@ window.addEventListener('keydown', e=>{ if((e.key==='c'||e.key==='C') && !(e.tar
 /* ---------- Bijūdama (Tailed Beast Bomb) fired on bijū click ---------- */
 const bijudamaGroup = new THREE.Group(); scene.add(bijudamaGroup);
 const _bijudama = [];
+/* Clicking a tailed beast is noticed by the interface; the blast belongs
+   here. Listening rather than being called was the last edge of the cycle
+   (docs/modules-es.md). */
+window.addEventListener('naruto:bijuu-struck', event => {
+  const bijuu = event.detail?.bijuu;
+  if (bijuu) fireBijudama(bijuu);
+});
+
 function fireBijudama(b){
   if(_bijudama.length > 6) return;        // cap concurrent bombs
   const col = new THREE.Color(b.data.c);
@@ -1056,7 +1064,7 @@ scene.add(tsoGroup);
 tsoGroup.visible = false;
 
 function tickTSO(t){
-  if(currentForm !== 'rikudo'){
+  if(journeyState.form !== 'rikudo'){
     tsoGroup.visible = false;
     return;
   }
@@ -1131,9 +1139,9 @@ _constellations.forEach(c => constellationGroup.add(c.grp));
 
 function tickConstellations(t){
   for(const c of _constellations){
-    const twinkle = nightLevel * (0.5 + 0.3 * Math.sin(t*2 + c.phase));
+    const twinkle = dayNight.level * (0.5 + 0.3 * Math.sin(t*2 + c.phase));
     c.starMat.opacity = Math.max(0, Math.min(1, twinkle));
-    c.lineMat.opacity = Math.max(0, Math.min(0.35, nightLevel * 0.35));
+    c.lineMat.opacity = Math.max(0, Math.min(0.35, dayNight.level * 0.35));
   }
 }
 
@@ -1149,8 +1157,4 @@ scene.traverse(o=>{
   }
 });
 
-const clock = new THREE.Clock();
-
-let prevTime = 0;
-let _frame = 0;
 

@@ -73,7 +73,8 @@ test('quality UI exposes AUTO HD ECO and applies scene profiles', async () => {
 test('render loop gates hidden pages, bloom, labels, and adaptive quality', async () => {
   const source = await read('src/core/render-loop.js');
   assert.match(source, /document\.hidden/);
-  assert.match(source, /adaptiveQualityState\.pushFrame/);
+  // The adaptive controller lives in the render-state holder now.
+  assert.match(source, /renderState\.adaptive\.pushFrame/);
   assert.match(source, /bloomEnabled/);
   assert.match(source, /labelStride/);
 });

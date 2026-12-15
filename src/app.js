@@ -25,7 +25,7 @@ import './features/cinematic-controller.js';
 import { loadHeroAssets } from './world/hero-assets.js';
 
 
-const BUILD_VERSION = 'atlas-2026.12.08.12';
+const BUILD_VERSION = 'atlas-2026.12.08.13';
 document.documentElement.dataset.build = BUILD_VERSION;
 
 /* The builders run to completion once started, so between two of them the page

@@ -331,6 +331,26 @@ describe('quest', { timeout: 200000 }, () => {
   });
 });
 
+describe('journal', { timeout: 60000 }, () => {
+  test('the Carnet names what was found and only hints at what was not', async () => {
+    await page.run("localStorage.setItem('naruto.discovered', JSON.stringify(['konoha']))");
+    await page.open();
+    await openCenter('journal');
+    const panel = "document.querySelector('[data-center-panel=\"journal\"]')";
+    await page.waitFor(`${panel}.querySelector('[data-journal-place=\"konoha\"]')`, { what: 'Konoha among the places found' });
+    const hints = await page.run(`[...${panel}.querySelectorAll('.journal__unknown')].map((el) => el.textContent)`);
+    assert.ok(hints.length >= 20, `a hint for each place not found (${hints.length})`);
+    assert.ok(hints.includes('Un lieu des petits pays, au sud de Konoha · arc « Tsunade », épisodes 81–100'), 'Tanzaku is hinted at');
+    // The name of a place not found stays out of the page, whatever its hint says.
+    // (A nation is a heading of the page, and the kind of a place is in every hint: neither is a name given away.)
+    const names = await world("LOCATIONS.filter((l) => ['major', 'minor', 'battle'].includes(l.kind) && l.id !== 'konoha' && !LOCATIONS.some((o) => o.nation === l.name) && !/champ de bataille/i.test(l.name)).map((l) => l.name)");
+    const text = await page.run(`${panel}.textContent`);
+    for (const name of names) assert.ok(!text.includes(name), `${name} is not given away`);
+    await closeCenter();
+    await page.run("localStorage.removeItem('naruto.discovered')");
+  });
+});
+
 test('nothing was reported in the console along the way', () => {
   assert.deepEqual(page.errors, []);
 });

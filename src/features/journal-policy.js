@@ -37,19 +37,47 @@ function remainingForNextRank(found, total) {
   return Math.max(1, Math.ceil(next.at * total) - found);
 }
 
+/* What the journal says of a place not yet found, without its name: what kind of
+   place it is, where it lies from Konoha, and the arc that passes through it.
+   The map has north at larger z. */
+const KIND_LABELS = { major: 'Un grand village', minor: 'Un lieu des petits pays', battle: 'Un champ de bataille' };
+const COMPASS = ['au nord', 'au nord-est', 'à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest'];
+
+function whereFrom(place, origin) {
+  if (![place.x, place.z, origin?.x, origin?.z].every(Number.isFinite)) return '';
+  const dx = place.x - origin.x, dz = place.z - origin.z, distance = Math.hypot(dx, dz);
+  if (distance < 14) return 'près de Konoha';
+  const sector = Math.round(((Math.atan2(dx, dz) * 180) / Math.PI + 360) % 360 / 45) % 8;
+  const far = distance > 40 ? 'tout ' : '';
+  return `${far}${COMPASS[sector]} de Konoha`;
+}
+
+function hintFor(place, origin) {
+  const row = (key) => (place.strip || []).find(([name]) => name === key)?.[1];
+  // An arc that carries the place's own name (the Tenchi bridge arc) would give it away.
+  const name = (place.name || '').toLowerCase();
+  const named = (text) => Boolean(name) && (name.includes(text.toLowerCase()) || text.toLowerCase().includes(name));
+  const arc = row('Arc') && !named(row('Arc')) ? row('Arc') : '', episodes = row('Épisodes');
+  const parts = [KIND_LABELS[place.kind] || 'Un lieu', whereFrom(place, origin)].filter(Boolean);
+  let hint = parts.join(', ');
+  if (arc) hint += ` · arc « ${arc} »${episodes && episodes !== '—' ? `, épisodes ${episodes}` : ''}`;
+  return hint;
+}
+
 /* Groups the discoverable places by nation, marking each as found or not, so
    the view can show which nation still hides something. */
 function summarise(locations = [], discovered = []) {
   const found = new Set(discovered);
   const places = locations.filter((location) => KINDS.includes(location.kind));
   const nations = new Map();
+  const origin = locations.find((location) => location.id === 'konoha');
 
   for (const place of places) {
     const nation = place.nation || 'Territoires isolés';
     if (!nations.has(nation)) nations.set(nation, { nation, places: [], found: 0 });
     const group = nations.get(nation);
     const isFound = found.has(place.id);
-    group.places.push({ id: place.id, name: place.name || place.ja || place.id, kind: place.kind, found: isFound });
+    group.places.push({ id: place.id, name: place.name || place.ja || place.id, kind: place.kind, found: isFound, hint: hintFor(place, origin) });
     if (isFound) group.found += 1;
   }
 
@@ -72,4 +100,4 @@ function summarise(locations = [], discovered = []) {
   };
 }
 
-export const NarutoJournalPolicy = Object.freeze({ RANKS, KINDS, rankFor, nextRankFor, remainingForNextRank, summarise });
+export const NarutoJournalPolicy = Object.freeze({ RANKS, KINDS, rankFor, nextRankFor, remainingForNextRank, summarise, hintFor });

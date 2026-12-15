@@ -159,13 +159,15 @@ export function buildShinobiCenter({ stage, ui, shinobiActions }) {
         item.appendChild(button);
         list.appendChild(item);
       }
-      // Undiscovered places keep their names: one line says how many are left
-      // rather than a column of identical blanks.
-      const missing = group.places.length - group.found;
-      if (missing) {
+      // Undiscovered places keep their names, but each gives a hint: its kind, where it
+      // lies from Konoha and the arc that passes through it. The map is the way to find it.
+      for (const place of group.places.filter((entry) => !entry.found)) {
         const item = document.createElement('li');
         item.className = 'journal__place';
-        item.innerHTML = `<span class="journal__unknown">${missing} lieu${missing > 1 ? 'x' : ''} à découvrir</span>`;
+        const hint = document.createElement('span');
+        hint.className = 'journal__unknown';
+        hint.textContent = place.hint;
+        item.appendChild(hint);
         list.appendChild(item);
       }
       section.appendChild(list);

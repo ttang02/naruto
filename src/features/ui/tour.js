@@ -85,6 +85,8 @@ canvas.addEventListener('pointerdown', ()=>{ if(_tourKind && !_paused) stopTour(
 
 // The Center holds and resumes a tour by announcement, as it closes by announcement.
 window.addEventListener('naruto:tour-pause', toggleTourPause);
+// Stepping to a place by hand holds a running tour, where a click on the map would stop it.
+window.addEventListener('naruto:place-step', ()=>{ if(_tourKind && !_paused) toggleTourPause(); });
 
 /* Which tour runs (null when none), whether it is held, and how far it has come. */
 function tourState(){

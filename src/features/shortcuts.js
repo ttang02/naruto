@@ -13,6 +13,7 @@ const SHORTCUTS = [
   { display: '1 · 2 · 3 · 0', binding: "'1'", label: 'Époques, puis tout' },
   { display: 'Ctrl + K', binding: "'k'", label: 'Rechercher un lieu ou une commande' },
   { display: '/', binding: "'/'", label: 'Rechercher' },
+  { display: '← ↑ → ↓', binding: "'ArrowUp'", label: 'Passer au lieu voisin' },
   { display: 'F', binding: "'f'", label: 'Suivre Naruto' },
   { display: 'L', binding: "'l'", label: 'Noms des lieux' },
   { display: 'R', binding: "'r'", label: 'Recentrer' },

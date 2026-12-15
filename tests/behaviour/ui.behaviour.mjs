@@ -331,6 +331,40 @@ describe('quest', { timeout: 200000 }, () => {
   });
 });
 
+describe('arrow keys', { timeout: 90000 }, () => {
+  test('the arrows walk from place to place, in the direction of the screen', async () => {
+    await page.open('?phase=all&loc=konoha');
+    await page.run('document.activeElement?.blur()');
+    // A major village opened from the address is shown close up, where the arrows walk its
+    // landmarks; Escape goes back to the map, where they walk the places.
+    await page.key('Escape');
+    const title = () => text('#dossier-title');
+    assert.equal(await title(), await world("LOCATIONS.find((l) => l.id === 'konoha').name"));
+    // From Konoha, the Iron country lies north on the map, which is up the screen.
+    await page.key('ArrowUp');
+    await page.waitFor("localStorage.getItem('naruto.loc') !== 'konoha'", { what: 'a place to the north of Konoha' });
+    const north = await page.run("localStorage.getItem('naruto.loc')");
+    // The dossier swaps its text after a short crossfade, so it is waited for.
+    const name = await world(`LOCATIONS.find((l) => l.id === ${JSON.stringify(north)}).name`);
+    await page.waitFor(`document.getElementById('dossier-title').textContent === ${JSON.stringify(name)}`, { what: `the dossier of ${name}` });
+    assert.ok(await world(`LOCATIONS.find((l) => l.id === ${JSON.stringify(north)}).z > LOCATIONS.find((l) => l.id === 'konoha').z`), 'the arrow up went north');
+    // And back: down returns to a place south of that one, not further north.
+    await page.key('ArrowDown');
+    await page.waitFor(`localStorage.getItem('naruto.loc') !== ${JSON.stringify(north)}`, { what: 'a place south of it' });
+    assert.ok(await world(`LOCATIONS.find((l) => l.id === localStorage.getItem('naruto.loc')).z < LOCATIONS.find((l) => l.id === ${JSON.stringify(north)}).z`));
+    await page.waitFor("document.getElementById('dossier').getAttribute('aria-live') === 'polite'");
+  });
+
+  test('the arrows leave a field and a palette alone', async () => {
+    await page.open('?phase=all&loc=konoha');
+    await page.key('k', { ctrl: true });
+    await page.waitFor("getComputedStyle(document.getElementById('cmdk')).visibility === 'visible'", { what: 'the palette' });
+    await page.key('ArrowDown');
+    assert.equal(await page.run("localStorage.getItem('naruto.loc')"), 'konoha');
+    await page.key('Escape');
+  });
+});
+
 describe('journal', { timeout: 60000 }, () => {
   test('the Carnet names what was found and only hints at what was not', async () => {
     await page.run("localStorage.setItem('naruto.discovered', JSON.stringify(['konoha']))");

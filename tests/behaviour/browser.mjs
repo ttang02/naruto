@@ -107,7 +107,7 @@ async function connect(port) {
 
 // key name -> [code, virtual key code, typed text]
 const KEYS = {
-  Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38],
+  Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
   ' ': ['Space', 32, ' '], '`': ['Backquote', 192, '`'], 0: ['Digit0', 48, '0'], 3: ['Digit3', 51, '3'],
 };
 

@@ -19,13 +19,14 @@ import './features/missions.js';
 import './features/journal-policy.js';
 import './features/journey-progress.js';
 import './features/palette-search.js';
+import './features/place-navigation.js';
 import './features/shortcuts.js';
 import './features/view-url.js';
 import './features/cinematic-controller.js';
 import { loadHeroAssets } from './world/hero-assets.js';
 
 
-const BUILD_VERSION = 'atlas-2026.12.08.13';
+const BUILD_VERSION = 'atlas-2026.12.08.14';
 document.documentElement.dataset.build = BUILD_VERSION;
 
 /* The builders run to completion once started, so between two of them the page

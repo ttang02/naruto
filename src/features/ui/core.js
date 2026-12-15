@@ -1,5 +1,6 @@
 /* The routes, the dossier, selection, controls, search, the view and the tools. */
 import { NarutoPaletteSearch } from '../palette-search.js';
+import { NarutoPlaceNavigation } from '../place-navigation.js';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { ELKANJI, LORE } from '../../data/lore.js';
@@ -844,6 +845,33 @@ window.addEventListener('keydown', e=>{
   if(e.key === 'v' || e.key === 'V') toggleSharingan();
   if(e.key === 'm' || e.key === 'M') toggleMemoir();
   if(e.key === 'Enter' && document.body.classList.contains('photo-mode')) capturePhoto();
+});
+
+/* Arrow keys: from the place open (or the middle of the view) to the nearest one in
+   that direction, as the map looks on screen. A button other than a place marker keeps
+   its arrows; the village views keep theirs for their landmarks. */
+const PLACE_KINDS = ['major','minor','battle'];
+const ARROW_KEYS = { 'ArrowUp':1, 'ArrowDown':1, 'ArrowLeft':1, 'ArrowRight':1 };
+window.addEventListener('keydown', e=>{
+  if(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if(!(e.key in ARROW_KEYS)) return;
+  if(document.body.classList.contains('village-focus') || document.body.classList.contains('photo-mode')) return;
+  const t = e.target;
+  if(t !== document.body && t !== canvas && !(t instanceof Element && t.classList.contains('wmark'))) return;
+  const forward = { x: controls.target.x - camera.position.x, z: controls.target.z - camera.position.z };
+  const dir = NarutoPlaceNavigation.arrowDirection(e.key, forward);
+  if(!dir) return;
+  const here = LOCATIONS.find(l=>l.id===selectedId);
+  const from = here && Number.isFinite(here.x) && Number.isFinite(here.z)
+    ? { x: here.x, z: -here.z } : { x: controls.target.x, z: controls.target.z };
+  const places = LOCATIONS.filter(l=>PLACE_KINDS.includes(l.kind) && Number.isFinite(l.x) && Number.isFinite(l.z))
+    .map(l=>({ id: l.id, x: l.x, z: -l.z }));
+  const id = NarutoPlaceNavigation.neighbour({ places, from, dir, exclude: selectedId });
+  e.preventDefault();
+  if(!id) return;
+  // The reader has taken the wheel: a tour that was running holds where it is.
+  window.dispatchEvent(new CustomEvent('naruto:place-step'));
+  selectLocation(id, true);
 });
 
 /* ---------- command palette (search) ---------- */

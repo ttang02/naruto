@@ -1160,6 +1160,11 @@ function tickLore2(t){
   for(const a of _akas){
     a.m.quaternion.copy(camera.quaternion);
     a.m.position.y = a.y0 + Math.sin(t*0.8 + a.ph)*0.5;
+    // Seen from afar the emblem marks the battle site; up close it would hide the very
+    // place the camera came to see, so it fades away as the camera comes in.
+    const fade = THREE.MathUtils.clamp((camera.position.distanceTo(a.m.position) - 26) / 30, 0, 1);
+    a.m.material.opacity = fade;
+    a.m.visible = fade > 0.02;
   }
 }
 

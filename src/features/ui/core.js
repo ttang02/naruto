@@ -614,7 +614,7 @@ canvas.addEventListener('click', e=>{
     if(hit){ flyTo(hit.m.position.clone(), 24); showBijuuToast(hit, hit.no); window.dispatchEvent(new CustomEvent('naruto:bijuu-struck', { detail: { bijuu: hit } })); questFound(hit.no); return; }
   }
   // Akatsuki cloud click → open that battle-site dossier
-  const aHits = ray.intersectObjects(_akas.map(a=>a.m), false);
+  const aHits = ray.intersectObjects(_akas.filter(a=>a.m.visible).map(a=>a.m), false);
   if(aHits.length){
     const idx = _akas.findIndex(a=>a.m === aHits[0].object);
     const battles = LOCATIONS.filter(l=>l.kind==='battle');

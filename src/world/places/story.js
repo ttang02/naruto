@@ -209,11 +209,12 @@ export function buildUchihaHideout(main, detail) {
   }
 
   // The black fire still burning in the corners: tongues leaning off a violet heart.
-  const tongue = [[0, 0], [0.11, 0.05], [0.12, 0.14], [0.065, 0.27], [0.028, 0.38], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y));
+  // Rounded, ending in a small tip: a blunt flame, not a spike.
+  const tongue = [[0, 0], [0.1, 0.03], [0.14, 0.12], [0.125, 0.22], [0.09, 0.31], [0.055, 0.39], [0.025, 0.45], [0, 0.48]].map(([x, y]) => new THREE.Vector2(x, y));
   const flame = (w, h) => {
-    const geometry = new THREE.LatheGeometry(tongue, 7).scale(w, h, w);
+    const geometry = new THREE.LatheGeometry(tongue, 10).scale(w, h, w);
     const at = geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) at.setX(i, at.getX(i) + Math.sin((at.getY(i) / h) * 9) * 0.05 * (at.getY(i) / h));
+    for (let i = 0; i < at.count; i++) at.setX(i, at.getX(i) + Math.sin((at.getY(i) / h) * 7) * 0.035 * (at.getY(i) / h));
     geometry.computeVertexNormals();
     return geometry;
   };

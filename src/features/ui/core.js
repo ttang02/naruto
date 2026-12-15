@@ -428,14 +428,14 @@ let _dossierSwapTimer = null;
 // mid-fade and the panel never reaches full opacity.
 const DOSSIER_SWAP_MS = 150;
 let _lastDossierSwap = 0;
-function selectLocation(id, fly=false){
+function selectLocation(id, fly=false, { discover = true } = {}){
   const loc = LOCATIONS.find(l=>l.id===id);
   if(!loc) return;
   // guard against rapid re-entry: same id while a swap is pending -> skip
   if(_dossierSwapTimer && selectedId === id) return;
   selectedId = id;
   try{ localStorage.setItem('naruto.loc', id); }catch(_){}
-  markLocationDiscovered(id);
+  if(discover) markLocationDiscovered(id);
   window.dispatchEvent(new CustomEvent('naruto:location-selected', { detail: { id } }));
 
   // marker active state

@@ -211,6 +211,36 @@ describe('places', { timeout: 60000 }, () => {
     assert.equal((await centerAction('explorer', 'localities-tour')).active, false);
   });
 
+  test('a tour shows where it is, can be held, and leaves the notebook alone', async () => {
+    const hud = (selector) => text(`#tour-hud ${selector}`);
+    const found = () => page.run("localStorage.getItem('naruto.discovered') ?? ''");
+    await page.click('.chip[data-phase="all"]');
+    const before = await found();
+    try {
+      await useCommand('explorer', 'localities-tour');
+      await page.waitFor("!document.getElementById('tour-hud').hidden", { what: 'the tour bar' });
+      assert.equal(await hud('.tour-hud__count'), '1/17');
+      assert.match((await centerAction('explorer', 'localities-tour')).state, /EN COURS · 1\/17/);
+
+      // Held, the tour stays on its place for longer than a stop lasts.
+      await page.click('#tour-hud .tour-hud__pause');
+      assert.equal(await hud('.tour-hud__pause'), '▶');
+      await page.sleep(6800);
+      assert.equal(await hud('.tour-hud__count'), '1/17');
+      assert.equal(await text('#dossier-title'), await world("LOCATIONS.find((l) => l.id === 'tanzaku').name"));
+
+      // Resumed, it moves on to the next place at once.
+      await page.click('#tour-hud .tour-hud__pause');
+      await page.waitFor("document.querySelector('#tour-hud .tour-hud__count').textContent === '2/17'", { what: 'the second stop' });
+
+      await page.click('#tour-hud .tour-hud__stop');
+      await page.waitFor("document.getElementById('tour-hud').hidden", { what: 'the tour bar to go' });
+    } finally {
+      if ((await centerAction('explorer', 'localities-tour')).active) await useCommand('explorer', 'localities-tour');
+    }
+    assert.equal(await found(), before, 'walking past places finds none of them');
+  });
+
   test('the tour button offers the tour taken last', async () => {
     const label = () => page.run("document.getElementById('tour-btn').textContent");
     try {

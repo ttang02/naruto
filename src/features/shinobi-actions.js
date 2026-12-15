@@ -16,7 +16,7 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
   const {
     _daynightLabel, _recFormatTime, btnLabels, capturePhoto, daynightBtn,
     questPanel, renderQuestPanel, setQualityMode, setSound, startRecording,
-    startTour, stopRecording, stopTour, togglePhoto,
+    startTour, stopRecording, stopTour, togglePhoto, tourState,
   } = ui;
   const {
     encModal, exportSelectedBijuu, renderEnc, toggleGeo, warsPanel,
@@ -52,7 +52,13 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
   }
 
   // One tour runs at a time: asking for the other one switches to it.
-  const tourRunning = (kind) => ui._tourKind === kind;
+  const tourRunning = (kind) => tourState().kind === kind;
+  // 'EN COURS · 4/17', or 'PAUSE · 4/17' while it is held.
+  const tourLabel = (kind) => {
+    if (!tourRunning(kind)) return '';
+    const { at, total, paused } = tourState();
+    return `${paused ? 'PAUSE' : 'EN COURS'} · ${at}/${total}`;
+  };
   function toggleTour(kind) {
     const starting = !tourRunning(kind);
     starting ? startTour(kind) : stopTour();
@@ -65,13 +71,20 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
       id: 'guided-tour', group: 'explorer', label: 'Tour guidé', icon: 'route',
       description: 'Visiter automatiquement les grands villages.',
       run: () => toggleTour('villages'),
-      isActive: () => tourRunning('villages'), stateLabel: () => tourRunning('villages') ? 'EN COURS' : '',
+      isActive: () => tourRunning('villages'), stateLabel: () => tourLabel('villages'),
     },
     {
       id: 'localities-tour', group: 'explorer', label: 'Tour des localités', icon: 'route',
       description: 'Parcourir les petits pays, repaires et lieux du récit, de Tanzaku à la neige.',
       run: () => toggleTour('localities'),
-      isActive: () => tourRunning('localities'), stateLabel: () => tourRunning('localities') ? 'EN COURS' : '',
+      isActive: () => tourRunning('localities'), stateLabel: () => tourLabel('localities'),
+    },
+    {
+      id: 'tour-pause', group: 'explorer', label: 'Pause de la visite', icon: 'route',
+      description: 'Suspendre la visite guidée en cours, ou la reprendre là où elle en était.',
+      run: () => { global.dispatchEvent(new CustomEvent('naruto:tour-pause')); closeCenter(); return tourState().paused; },
+      isActive: () => tourState().paused, isSupported: () => Boolean(tourState().kind),
+      stateLabel: () => tourState().paused ? 'EN PAUSE' : '',
     },
     {
       id: 'geopolitics', group: 'explorer', label: 'Géopolitique', icon: 'map',

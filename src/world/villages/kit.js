@@ -1,6 +1,7 @@
 /* What the four villages outside Konoha are drawn with: batches that end up as
    a few meshes each, faceted rock, round towers and a painted ground. */
 import * as THREE from 'three';
+import { dayNight } from '../../core/day-night.js';
 import { rng, fbm, smooth, painted, tint, put, bake, canvasTexture, facadeTexture, tileTexture, stoneTexture, sealTexture } from '../konoha/paint.js';
 
 export { rng, sealTexture };
@@ -200,10 +201,42 @@ function instances(parent, geometry, material_, points, name) {
   return mesh;
 }
 
-// Lamps that stay lit at night.
+/* A round glow that fades to nothing at its edge: what a lamp throws at night. */
+let haloMap = null;
+const halo = () => haloMap ??= canvasTexture(64, 64, (g) => {
+  const light = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  light.addColorStop(0, 'rgba(255,255,255,1)');
+  light.addColorStop(0.18, 'rgba(255,255,255,.85)');
+  light.addColorStop(0.5, 'rgba(255,255,255,.2)');
+  light.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = light; g.fillRect(0, 0, 64, 64);
+}, { repeat: false, anisotropy: 1 });
+
+/* Lamps: dull glass by day, and after dusk a bright bulb with a glow round it.
+   The colour follows how far into the night the world is, frame by frame, from
+   the draw call of the bulbs themselves. */
 export function lamps(parent, points, color, name, radius = 0.05) {
-  const glow = new THREE.MeshBasicMaterial({ color });
-  return instances(parent, new THREE.SphereGeometry(radius, 8, 6), glow, points, name);
+  const lit = new THREE.Color(color).multiplyScalar(1.6), unlit = new THREE.Color(color).multiplyScalar(0.55);
+  const bulb = new THREE.MeshBasicMaterial({ color: unlit.clone() });
+  const bulbs = instances(parent, new THREE.SphereGeometry(radius, 8, 6), bulb, points, name);
+
+  const glow = new THREE.BufferGeometry();
+  glow.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([x, y, z]) => [x, y, z]), 3));
+  const light = new THREE.Points(glow, new THREE.PointsMaterial({
+    map: halo(), color, size: radius * 15, sizeAttenuation: true,
+    transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  light.name = `${name} glow`;
+  light.visible = false;
+  parent.add(light);
+
+  bulbs.onBeforeRender = () => {
+    const night = dayNight.level;
+    bulb.color.copy(unlit).lerp(lit, night);
+    light.material.opacity = Math.min(1, night * 1.15) * 0.8;
+    light.visible = night > 0.04;
+  };
+  return bulbs;
 }
 
 // Banks of mist or cloud.

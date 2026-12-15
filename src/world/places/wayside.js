@@ -14,6 +14,7 @@ export function buildHamlet(home, { count, scale = 1, roof, wall, snow = false, 
   const height = (x, z) => ground.heightAt(home.position.x + x, home.position.z + z);
   const roofs = [roof, new THREE.Color(roof).offsetHSL(0.02, 0, 0.08).getHex(), new THREE.Color(roof).offsetHSL(-0.02, 0, -0.07).getHex()];
   const placed = [[0, 0, 0.55]];
+  const lit = [];
   const reach = (1.2 + count * 0.085) * scale;
   for (let attempt = 0; attempt < 700 && placed.length <= count; attempt++) {
     const a = r() * Math.PI * 2, d = 0.6 + Math.sqrt(r()) * reach;
@@ -34,9 +35,12 @@ export function buildHamlet(home, { count, scale = 1, roof, wall, snow = false, 
     const floor = corners.reduce((sum, c) => sum + c, 0) / 4 + 0.03, low = Math.min(...corners) - 0.1;
     batch.add('stone', walls(w * 1.06, floor - low, d2 * 1.06), 0xa89e8a, x, (floor + low) / 2, z, ry);
     house(batch, x, floor, z, { w, d: d2, h: tall, rise: size * 0.72, wall: wall ?? SIDING[placed.length % 4], roof: roofs[placed.length % 3], ry });
+    // A window beside the door lights up at night.
+    lit.push([x + Math.sin(ry) * (d2 / 2 + 0.03) + Math.cos(ry) * w * 0.28, floor + tall * 0.62, z + Math.cos(ry) * (d2 / 2 + 0.03) - Math.sin(ry) * w * 0.28]);
     const y = floor - 0.07;
     if (snow) batch.add('flat', new THREE.BoxGeometry(size * 1.2, 0.07, size * 0.3), 0xf6fbff, x, y + 0.07 + tall + size * 0.72, z, Math.atan2(-x, -z));
   }
+  lamps(home, lit, snow ? 0xbfe4ff : 0xffc46a, 'Hamlet window lamps', 0.045 * scale);
   const y = height(0, 0);
   batch.add('stone', drum(0.34 * scale, 0.46 * scale, 0.6, 10, 0.3, 0.3), 0xb4aa94, 0, y + 0.2, 0);
   pagoda(batch, 0, y + 0.5, 0, { levels: 2, size: 0.65 * scale, roof, snow });
@@ -56,6 +60,7 @@ export function buildShrine(home) {
   house(batch, 0, 0.22, -0.7, { w: 0.42, d: 0.34, h: 0.32, rise: 0.22, wall: 0xd0452f, roof: 0x4a3430 });
   for (const x of [-0.7, 0.7]) stone(batch, x, -0.05, -0.2, 0.17, 0xc2baa4);
   batch.finish();
+  lamps(home, [[0, 0.38, -0.5], [-0.7, 0.3, -0.2], [0.7, 0.3, -0.2]], 0xffc46a, 'Shrine lanterns', 0.045);
 }
 
 export function buildWatchPost(home) {
@@ -67,6 +72,7 @@ export function buildWatchPost(home) {
   for (const x of [-0.5, 0.5]) beam(batch, [x, 2.1, -0.4], [x, 2.85, -0.4], 0.035, 0x7a5236);
   batch.add('tile', new THREE.ConeGeometry(0.98, 0.6, 4), 0xa0503a, 0, 3.05, 0, Math.PI / 4);
   batch.finish();
+  lamps(home, [[0, 2.75, 0.2]], 0xffb04a, 'Watch post lantern', 0.07);
 }
 
 export function buildCamp(home) {
@@ -92,6 +98,7 @@ export function buildFarm(home) {
   }
   house(batch, 2.35, 0, 0, { w: 0.8, d: 0.62, h: 0.48, wall: 0xe8cc98, roof: 0xc0a050 });
   batch.finish();
+  lamps(home, [[2.5, 0.3, 0.33]], 0xffc46a, 'Farmhouse lamp', 0.045);
 }
 
 /* A covered cart, its nose towards +z. */

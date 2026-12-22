@@ -79,93 +79,10 @@ export function buildAtlasDesign({ stage, terrain, actors }) {
     mesh.parent.add(outline);
   }
 
-  function sharpenBijuu(beast, data, index){
-    const large=[];
-    beast.traverse(child=>{
-      if(!child.isMesh || child.userData.atlasOutline) return;
-      const mat=child.material;
-      if(mat?.color?.getHex?.()===0xff9a8a){ child.visible=false; return; }
-      if(mat?.isMeshStandardMaterial){
-        mat.roughness=Math.max(mat.roughness||0,0.76);
-        mat.metalness=0;
-        // Keeps each beast readable during the atlas' dusk and night states.
-        mat.emissive.copy(mat.color).multiplyScalar(0.16);
-        mat.emissiveIntensity=0.38;
-      }
-      child.geometry?.computeBoundingSphere?.();
-      if((child.geometry?.boundingSphere?.radius||0)>0.22 && child.parent===beast) large.push(child);
-    });
-    // Less vinyl-toy, more compact anime creature: smaller heads and a longer,
-    // heavier torso while keeping every original tail and species silhouette.
-    large.forEach(mesh=>{
-      if(mesh.position.y>0.3 || (mesh.position.y>0.1 && mesh.position.z>0.22)){
-        mesh.scale.multiplyScalar(0.88);
-        mesh.position.y=0.42+(mesh.position.y-0.42)*0.9;
-      } else if(mesh.position.y<0.16){
-        mesh.scale.y*=1.12;
-        mesh.position.y-=0.035;
-      }
-    });
-    large.slice(0,7).forEach(m=>addInkOutline(m,1.045));
-    const eyeColor=index===1?0xe9f8ff:index===6?0xffef7a:0xff5538;
-    const browM=new THREE.MeshBasicMaterial({color:0x1c1520,toneMapped:false});
-    for(const sx of [-1,1]){
-      const eye=atlasMesh(beast,new THREE.SphereGeometry(0.045,10,8),atlasMat(eyeColor,{emissive:eyeColor,emissiveIntensity:1.8,roughness:0.25,flatShading:false}),[sx*0.14,0.53,0.49],[1.25,0.55,0.45]);
-      eye.castShadow=false;
-      const brow=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.027,0.025),browM); brow.position.set(sx*0.14,0.62,0.5); brow.rotation.z=sx*0.28; beast.add(brow);
-    }
-    // Chakra crown: a unique, aggressive silhouette visible at atlas scale.
-    const crownM=atlasMat(data.c,{emissive:data.c,emissiveIntensity:0.32,roughness:0.78});
-    const crownCount=Math.min(7,3+Math.floor(index/2));
-    for(let i=0;i<crownCount;i++){
-      const a=(i/(crownCount-1)-0.5)*1.75;
-      atlasMesh(beast,new THREE.ConeGeometry(0.055,0.32+0.04*(i%2),5),crownM,[Math.sin(a)*0.36,0.48+Math.cos(a)*0.42,-0.1],[1,1,0.7],[0,0,-a]);
-    }
-    // Ink sigil on the chest, with one bar per tail family.
-    for(let i=0;i<Math.min(index+1,5);i++) atlasMesh(beast,new THREE.BoxGeometry(0.06,0.015,0.018),ink,[-0.12+i*0.06,0.02+i*0.035,0.37],[1,1,1],[0,0,-0.38]);
-
-    const accentColor=data.m2 || new THREE.Color(data.c).offsetHSL(index%2?0.08:-0.06,0.08,-0.16).getHex();
-    const accentM=atlasMat(accentColor,{emissive:accentColor,emissiveIntensity:0.24});
-    if(index===0){
-      // Shukaku — mineral shoulder armour and blue cursed seals.
-      for(const sx of [-1,1]) atlasMesh(beast,new THREE.DodecahedronGeometry(0.17,0),crownM,[sx*0.35,0.16,0.08],[1.15,0.75,1]);
-      for(const sx of [-1,1]) atlasMesh(beast,new THREE.TorusGeometry(0.1,0.014,5,12,Math.PI),accentM,[sx*0.2,0.28,0.37],[1,1,0.35],[0,0,sx*0.25]);
-    } else if(index===1){
-      // Matatabi — licking spectral flames along the spine.
-      for(let i=0;i<5;i++) atlasMesh(beast,new THREE.ConeGeometry(0.065,0.3+0.04*(i%2),5),accentM,[-0.3+i*0.15,0.2+Math.sin(i)*0.08,-0.3],[0.75,1,0.55],[0,0,(i-2)*0.18]);
-    } else if(index===2){
-      // Isobu — a hard shell rim and outward coral blades.
-      atlasMesh(beast,new THREE.TorusGeometry(0.42,0.055,6,14),accentM,[0,0.08,-0.02],[1,0.82,1],[Math.PI/2,0,0]);
-      for(const sx of [-1,1]) atlasMesh(beast,new THREE.ConeGeometry(0.08,0.38,6),accentM,[sx*0.42,0.2,-0.02],[1,1,0.7],[0,0,-sx*0.75]);
-    } else if(index===3){
-      // Son Gokū — incandescent lava guards.
-      for(const sx of [-1,1]) atlasMesh(beast,new THREE.SphereGeometry(0.15,10,8),accentM,[sx*0.37,0.15,0.06],[1.1,0.75,1]);
-      for(let i=0;i<3;i++) atlasMesh(beast,new THREE.BoxGeometry(0.035,0.24,0.02),accentM,[-0.08+i*0.08,-0.02,0.37],[1,1,1],[0,0,(i-1)*0.18]);
-    } else if(index===4){
-      // Kokuō — two swept steam fins reinforce the horse-dolphin profile.
-      for(const sx of [-1,1]) atlasMesh(beast,new THREE.ConeGeometry(0.075,0.45,6),accentM,[sx*0.25,0.56,0.05],[0.8,1,0.65],[0,0,-sx*0.72]);
-    } else if(index===5){
-      // Saiken — floating acid pearls, translucent but still cel-shaded.
-      const bubbleM=atlasMat(data.c,{transparent:true,opacity:0.38,depthWrite:false,emissive:data.c,emissiveIntensity:0.35,flatShading:false});
-      for(let i=0;i<6;i++) atlasMesh(beast,new THREE.SphereGeometry(0.05+0.012*(i%3),10,8),bubbleM,[-0.36+i*0.14,0.35+Math.sin(i*1.8)*0.2,-0.1-i*0.035]);
-    } else if(index===6){
-      // Chōmei — dark wing veins improve readability against the ocean.
-      for(const sx of [-1,1]) for(let i=0;i<3;i++) atlasMesh(beast,new THREE.BoxGeometry(0.36,0.012,0.018),accentM,[sx*(0.3+i*0.06),0.18+i*0.08,-0.02],[1,1,1],[0,0,sx*(0.45+i*0.12)]);
-    } else if(index===7){
-      // Gyūki — reinforced horn roots above the octopus mantle.
-      for(const sx of [-1,1]) atlasMesh(beast,new THREE.TorusGeometry(0.12,0.025,5,10,Math.PI),accentM,[sx*0.25,0.61,0.3],[1,1,0.5],[0,0,sx*0.65]);
-    } else {
-      // Kurama — angular facial stripes, replacing the plush blush language.
-      for(const sx of [-1,1]) for(let i=0;i<3;i++) atlasMesh(beast,new THREE.BoxGeometry(0.18-i*0.025,0.022,0.018),accentM,[sx*(0.22+i*0.025),0.43-i*0.055,0.39],[1,1,1],[0,0,sx*(-0.38+i*0.08)]);
-    }
-    beast.userData.atlasRedesign=true;
-  }
-
-  _bijuu.forEach((entry,index)=>{
+  _bijuu.forEach((entry)=>{
     entry.h.visible=false; // removes the old black-looking billboard orb
     entry.shadow.material.opacity=0.34;
     entry.shadow.material.color.set(0x0a1012);
-    sharpenBijuu(entry.m,entry.data,index);
   });
   setTimeout(()=>{
     _bijuu.forEach((entry,index)=>{

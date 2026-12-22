@@ -240,7 +240,8 @@ test('the Center and the missions are reached by announcement', () => {
     assert.ok(center.includes(`naruto:center-${name}`), `the Center must answer naruto:center-${name}`);
   }
   assert.ok(missions.includes('naruto:center-status') && missions.includes('naruto:center-refresh'));
-  assert.ok(actions.includes('naruto:center-close') && actions.includes('naruto:center-status'));
+  // The actions only close the Center; the status line is the missions' and the Center's own.
+  assert.ok(actions.includes('naruto:center-close'));
   // The actions are handed to the Center and to the palette by build-world.
   const world = sources.get('src/core/build-world.js');
   assert.match(world, /ui\.connectActions\(shinobiActions\.actionRegistry\)/);

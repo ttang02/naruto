@@ -9,7 +9,7 @@ test('the action inventory covers exploration, scenes, creation, and world contr
   const expected = [
     'guided-tour', 'geopolitics', 'war-archives', 'encyclopedia', 'bijuu-quest',
     'scene-war', 'scene-pain', 'scene-clash', 'scene-kurama', 'scene-madara',
-    'photo-mode', 'screenshot', 'video-recording', 'export-glb',
+    'photo-mode', 'screenshot', 'share-card', 'share-view', 'video-recording', 'export-glb',
     'labels', 'sound', 'day-night', 'quality-auto', 'quality-hd', 'quality-eco',
     'form-base', 'form-sage', 'form-kyubi', 'form-rikudo',
   ];

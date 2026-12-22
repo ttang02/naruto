@@ -88,9 +88,9 @@ describe('phase and route', { timeout: 120000 }, () => {
     await page.click('.chip[data-phase="p1"]');
     await page.waitFor("document.getElementById('route-progress').classList.contains('is-visible')");
     const early = await percent();
-    await page.sleep(1200);
-    const later = await percent();
-    assert.ok(later > early, `the progress went from ${early} to ${later}`);
+    // Waited for rather than after a fixed pause: on a slow machine a second
+    // and a half of frames is not enough to move a whole percent.
+    await page.waitFor(`parseInt(document.getElementById('route-pct').textContent, 10) > ${early}`, { timeout: 30000, what: `the progress to go past ${early}%` });
     await page.waitFor("Number(document.getElementById('dist-val').textContent) > 0", { what: 'the distance to count' });
   });
 
@@ -382,6 +382,68 @@ describe('journal', { timeout: 60000 }, () => {
     for (const name of names) assert.ok(!text.includes(name), `${name} is not given away`);
     await closeCenter();
     await page.run("localStorage.removeItem('naruto.discovered')");
+  });
+});
+
+describe('share the view', { timeout: 120000 }, () => {
+  /* The page cannot be asked what the clipboard holds without a permission, so
+     the write is caught instead. */
+  const catchClipboard = () => page.run("window.__copied = null; navigator.clipboard.writeText = async (text) => { window.__copied = text; }");
+
+  test('the link carries the phase, the place and the camera, and opens on the same shot', async () => {
+    await page.open('?phase=all&loc=tanzaku&cam=10,0,-20,40,35,60');
+    await catchClipboard();
+    // The shot is restored once the opening sweep is over; until then the camera
+    // is elsewhere, so seeing it in the link is seeing it restored.
+    const link = await page.waitFor(`(() => {
+      document.getElementById('btn-share').click();
+      return /[?&]cam=10,0,-20,40,35,60(&|$)/.test(window.__copied || '') && window.__copied;
+    })()`, { timeout: 60000, what: 'the camera of the link to be restored' });
+    const params = new URL(link).searchParams;
+    assert.equal(params.get('loc'), 'tanzaku');
+    assert.equal(params.get('phase'), 'all');
+    assert.equal(await text('#dossier-title'), await world("LOCATIONS.find((l) => l.id === 'tanzaku').name"));
+    // The address bar follows the place, not the camera.
+    assert.doesNotMatch(await search(), /cam=/);
+    assert.match(await text('#share-toast'), /Lien copié/);
+  });
+
+  test('the Center command gives the same link as the button', async () => {
+    await catchClipboard();
+    await useCommand('explorer', 'share-view');
+    await page.waitFor('window.__copied', { what: 'the link from the Center command' });
+    assert.match(await page.run('window.__copied'), /[?&]loc=tanzaku(&|$)/);
+  });
+
+  test('a village open close up is shared by its place alone', async () => {
+    await page.open('?phase=all&loc=konoha');
+    await page.waitFor("document.body.classList.contains('village-focus')", { timeout: 60000, what: 'the village to open close up' });
+    await catchClipboard();
+    await page.run("document.getElementById('btn-share').click()");
+    await page.waitFor('window.__copied');
+    const link = new URL(await page.run('window.__copied'));
+    assert.equal(link.searchParams.get('loc'), 'konoha');
+    assert.equal(link.searchParams.has('cam'), false);
+  });
+
+  test('a card with the name of the place is made, and saved when nothing can share it', async () => {
+    await page.open('?phase=all&loc=tanzaku');
+    await page.run(`window.__card = null;
+      navigator.canShare = () => false;
+      HTMLAnchorElement.prototype.click = function () { window.__card = { href: this.href, name: this.download }; };`);
+    await useCommand('create', 'share-card');
+    await page.waitFor('window.__card', { timeout: 20000, what: 'the card to be saved' });
+    assert.match(await page.run('window.__card.name'), /^odyssee-tanzaku-.*\.png$/);
+    const card = await page.run(`await (async () => {
+      const blob = await (await fetch(window.__card.href)).blob();
+      const image = new Image();
+      image.src = URL.createObjectURL(blob);
+      await image.decode();
+      return { type: blob.type, width: image.naturalWidth, height: image.naturalHeight };
+    })()`);
+    assert.equal(card.type, 'image/png');
+    assert.ok(card.width > 200 && card.height > 200, `the card is a real picture (${card.width}x${card.height})`);
+    await page.open();
   });
 });
 

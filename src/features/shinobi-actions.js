@@ -1,4 +1,3 @@
-import { NarutoViewURL } from './view-url.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { NarutoActionRegistry } from './action-registry.js';
 import { dayNight } from '../core/day-night.js';
@@ -31,10 +30,6 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
   // announcement.
   function closeCenter() {
     global.dispatchEvent(new CustomEvent('naruto:center-close'));
-  }
-
-  function centerStatus(message) {
-    global.dispatchEvent(new CustomEvent('naruto:center-status', { detail: { message } }));
   }
 
   function togglePanel(panel, beforeOpen) {
@@ -117,20 +112,10 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
     },
     {
       id: 'share-view', group: 'explorer', label: 'Copier le lien de la vue', icon: 'map',
-      description: 'Une adresse qui rouvre la phase, le lieu et la vue ouverts.',
-      run: async () => {
-        const link = NarutoViewURL.shareableLink();
-        try {
-          await global.navigator.clipboard.writeText(link);
-          centerStatus('Lien copié dans le presse-papiers.');
-        } catch (_) {
-          // Clipboard access can be refused; showing the link still lets the
-          // reader copy it by hand.
-          centerStatus(link);
-        }
-        return link;
-      },
-      isSupported: () => Boolean(NarutoViewURL),
+      description: 'Une adresse qui rouvre la phase, le lieu et l’angle de la caméra.',
+      // The toolbar button owns the camera and the way the link is shown.
+      run: () => { closeCenter(); document.getElementById('btn-share')?.click(); return true; },
+      isSupported: () => Boolean(document.getElementById('btn-share')),
     },
     {
       id: 'bijuu-quest', group: 'explorer', label: 'Quête des neuf Bijū', icon: 'target',
@@ -176,6 +161,12 @@ export function buildShinobiActions({ stage, actors, ui, effects, cinematics }) 
       id: 'screenshot', group: 'create', label: 'Capture PNG', icon: 'camera',
       description: 'Télécharger la vue actuelle en image.',
       run: () => { closeCenter(); capturePhoto(); },
+      isSupported: () => typeof renderer?.domElement?.toDataURL === 'function',
+    },
+    {
+      id: 'share-card', group: 'create', label: 'Carte du lieu', icon: 'camera',
+      description: 'Une image avec le nom du lieu, à partager ou à enregistrer.',
+      run: () => { closeCenter(); global.dispatchEvent(new CustomEvent('naruto:share-card')); },
       isSupported: () => typeof renderer?.domElement?.toDataURL === 'function',
     },
     {

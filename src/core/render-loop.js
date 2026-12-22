@@ -356,7 +356,10 @@ if(_linkedLocation){
   // Let OrbitControls settle after the overview tween before moving both the
   // camera and its target; otherwise the first controls update preserves the
   // overview altitude and cancels the architectural close-up.
-  gsap.delayedCall(4.1, ()=> selectLocation(_linkedLocation, true));
+  // A link made by the share button also names the camera; it rides along
+  // only for the place it was made around.
+  const _linkedCamera = _sharedView.cam && _sharedView.loc === _linkedLocation ? _sharedView.cam : null;
+  gsap.delayedCall(4.1, ()=> selectLocation(_linkedLocation, true, _linkedCamera ? { camera: _linkedCamera } : {}));
 }
 
 /* The first frame used to compile every shader program on the spot, a block of

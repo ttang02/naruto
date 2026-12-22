@@ -1,6 +1,7 @@
 /* The routes, the dossier, selection, controls, search, the view and the tools. */
 import { NarutoPaletteSearch } from '../palette-search.js';
 import { NarutoPlaceNavigation } from '../place-navigation.js';
+import { NarutoViewURL } from '../view-url.js';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { ELKANJI, LORE } from '../../data/lore.js';
@@ -429,7 +430,7 @@ let _dossierSwapTimer = null;
 // mid-fade and the panel never reaches full opacity.
 const DOSSIER_SWAP_MS = 150;
 let _lastDossierSwap = 0;
-function selectLocation(id, fly=false, { discover = true } = {}){
+function selectLocation(id, fly=false, { discover = true, camera: sharedCamera = null } = {}){
   const loc = LOCATIONS.find(l=>l.id===id);
   if(!loc) return;
   // guard against rapid re-entry: same id while a swap is pending -> skip
@@ -451,7 +452,16 @@ function selectLocation(id, fly=false, { discover = true } = {}){
   });
   moveStepCursor(_activeStep);
 
-  if(fly){
+  if(fly && sharedCamera){
+    // A shared link names the exact shot, so it replaces the place's own.
+    exitVillageFocus(false);
+    // The shot may be closer than the orbit allows by default, as a place's own
+    // close shot is; without room the controls would push it back out.
+    controls.minDistance=Math.min(92,Math.max(18,sharedCamera.d*0.48));
+    flyTo(new THREE.Vector3(sharedCamera.x, sharedCamera.y, sharedCamera.z), sharedCamera.d, {
+      elevation: sharedCamera.el * Math.PI / 180, orbit: sharedCamera.az * Math.PI / 180, duration: 0,
+    });
+  } else if(fly){
     // Major villages and authored secondary landmarks use their own readable shot.
     // Unauthored route stops keep the current zoom so navigation remains predictable.
     const villageShot = loc.kind === 'major' ? canonical.focusVillage(id) : null;
@@ -706,6 +716,89 @@ btnLabels.addEventListener('click', ()=>{
   labelsRoot.style.opacity = uiState.labelsOn ? '1' : '0';
   labelsRoot.style.pointerEvents = uiState.labelsOn ? 'auto' : 'none';
 });
+
+/* ---------- share the view ---------- */
+let _shareToast = null, _shareToastT = null;
+function flashToast(text, { ms = 2200, selectable = false } = {}){
+  if(!_shareToast){
+    _shareToast = document.createElement('div');
+    _shareToast.id = 'share-toast';
+    _shareToast.setAttribute('role', 'status');
+    _shareToast.style.cssText = 'position:fixed;top:22px;left:50%;transform:translateX(-50%);z-index:130;max-width:min(92vw,720px);background:rgba(20,16,10,.9);color:#f6eeda;font:600 12px system-ui;padding:7px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.15);letter-spacing:.03em;overflow-wrap:anywhere;transition:opacity .35s';
+    document.body.appendChild(_shareToast);
+  }
+  _shareToast.textContent = text;
+  _shareToast.style.userSelect = selectable ? 'text' : 'none';
+  _shareToast.style.pointerEvents = selectable ? 'auto' : 'none';
+  _shareToast.style.opacity = '1';
+  clearTimeout(_shareToastT);
+  _shareToastT = setTimeout(()=>{ _shareToast.style.opacity = '0'; _shareToast.style.pointerEvents = 'none'; }, ms);
+}
+/* The link opens on the same phase and place, and on the same camera — unless
+   a village is open close up, whose own view the place already restores. */
+function shareLink(){
+  const cam = document.body.classList.contains('village-focus')
+    ? null : NarutoViewURL.sampleCamera(camera.position, controls.target);
+  return NarutoViewURL.shareableLink(cam ? { cam } : {});
+}
+$('#btn-share').addEventListener('click', async ()=>{
+  const link = shareLink();
+  try{
+    await navigator.clipboard.writeText(link);
+    flashToast('Lien copié : il rouvre cette vue à l’identique');
+  }catch(_){
+    // Clipboard access can be refused; leaving the link on screen lets it be
+    // copied by hand.
+    flashToast(link, { ms: 9000, selectable: true });
+  }
+});
+/* A picture of the view with the name of the place under it, handed to the
+   system share sheet when there is one and saved otherwise. */
+function captureCard(){
+  renderer.render(scene, camera);
+  const source = renderer.domElement;
+  const w = source.width, h = source.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d');
+  if(!g) return;
+  g.drawImage(source, 0, 0, w, h);
+  const unit = Math.max(0.6, Math.min(w, h * 1.6) / 900);
+  const band = Math.round(150 * unit), pad = Math.round(28 * unit);
+  const fade = g.createLinearGradient(0, h - band, 0, h);
+  fade.addColorStop(0, 'rgba(12,9,6,0)');
+  fade.addColorStop(1, 'rgba(12,9,6,0.88)');
+  g.fillStyle = fade;
+  g.fillRect(0, h - band, w, band);
+  const family = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+  const name = dossier.title.textContent || '', ja = dossier.ja.textContent || '', nation = dossier.nation.textContent || '';
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = '#f6eeda';
+  g.font = `700 ${Math.round(36 * unit)}px ${family}`;
+  g.fillText(name, pad, h - pad - Math.round(26 * unit));
+  g.fillStyle = 'rgba(246,238,218,0.74)';
+  g.font = `500 ${Math.round(16 * unit)}px ${family}`;
+  g.fillText([ja, nation && nation !== '—' ? nation : ''].filter(Boolean).join('  ·  '), pad, h - pad);
+  g.textAlign = 'right';
+  g.fillText('Odyssée Uzumaki · Carte du Monde Ninja', w - pad, h - pad);
+  canvas.toBlob(async (blob)=>{
+    if(!blob){ flashToast('La carte n’a pas pu être créée'); return; }
+    const fileName = NarutoMediaPolicy.fileName('odyssee-' + (selectedId || 'carte'), 'png');
+    const file = new File([blob], fileName, { type: 'image/png' });
+    const data = { files: [file], title: name, text: `${name} · Odyssée Uzumaki`, url: shareLink() };
+    try{
+      if(navigator.canShare?.(data)){ await navigator.share(data); flashToast('Carte partagée'); return; }
+    }catch(err){
+      if(err?.name === 'AbortError') return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    flashToast('Carte enregistrée');
+  }, 'image/png');
+}
+window.addEventListener('naruto:share-card', captureCard);
 
 const btnFollow = $('#btn-follow');
 btnFollow.addEventListener('click', ()=>{

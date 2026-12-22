@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import gsap from 'gsap';
 import { LOCATIONS, PALETTE } from '../data/world.js';
+import { NarutoLocalWeather } from '../features/local-weather.js';
 import { renderState } from './render-state.js';
 
 export function buildSceneBootstrap() {
@@ -621,7 +622,79 @@ function leafBurst(cx, cz){
   }
   _leafDirty = true;
 }
+/* ---------- local weather: snow over the Land of Snow, mist over the Land of Earth and Taki ----------
+   Nothing of it exists in the overview: each site wakes only when the camera has come to it
+   (see features/local-weather.js), so the whole-map cost and look are unchanged. */
+const _localWeather = NarutoLocalWeather.SITES.map(site=>{
+  const loc = LOCATIONS.find(l=>l.id===site.id);
+  if(!loc) return null;
+  const cx = loc.x, cz = -loc.z;
+  const group = new THREE.Group();
+  group.visible = false;
+  const piece = { site, cx, cz, group, level: 0 };
+  if(site.kind==='snow'){
+    // Flakes: small soft dots, falling slowly with a drift. Still flakes would read as dirt,
+    // so a reader who asks for less motion gets the sky without them.
+    if(!reducedMotion){
+      const n = 130, r = site.radius*1.3;
+      const mat = new THREE.MeshBasicMaterial({map:_softTex, color:0xffffff, transparent:true, opacity:0, depthWrite:false});
+      const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.26,0.26), mat, n);
+      inst.frustumCulled = false;
+      const flakes = [];
+      for(let i=0;i<n;i++) flakes.push({x:cx+(Math.random()-0.5)*r*2, z:cz+(Math.random()-0.5)*r*2, y:2+Math.random()*11, f:0.7+Math.random()*0.9, ph:Math.random()*6.28, sw:0.5+Math.random()*0.8});
+      Object.assign(piece, {inst, mat, flakes, top:13, ground:2, peak:0.85});
+      group.add(inst);
+    }
+  } else {
+    // Mist: a few big soft planes laid low over the ground, drifting slowly.
+    const veils = [];
+    for(let i=0;i<5;i++){
+      const size = site.radius*(0.9+Math.random()*0.7);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(size,size),
+        new THREE.MeshBasicMaterial({map:_softTex, color:0xe4ecef, transparent:true, opacity:0, depthWrite:false}));
+      m.rotation.x = -Math.PI/2;
+      const bx = cx+(Math.random()-0.5)*site.radius*1.2, bz = cz+(Math.random()-0.5)*site.radius*1.2;
+      m.position.set(bx, 1.8+Math.random()*0.4, bz);
+      group.add(m);
+      veils.push({m, bx, bz, ph:Math.random()*6.28, sp:0.15+Math.random()*0.2});
+    }
+    Object.assign(piece, {veils, peak:0.3});
+  }
+  scene.add(group);
+  return piece;
+}).filter(Boolean);
+
+function tickLocalWeather(t, dt){
+  for(const w of _localWeather){
+    const level = NarutoLocalWeather.levelAt({
+      gap: Math.hypot(controls.target.x - w.cx, controls.target.z - w.cz),
+      radius: w.site.radius,
+      cameraDistance: camera.position.distanceTo(controls.target),
+    });
+    // Out of sight and out of mind: a site at nothing is hidden and costs no work.
+    if(level < 0.01){ if(w.group.visible){ w.group.visible = false; w.level = 0; } continue; }
+    w.group.visible = true; w.level = level;
+    if(w.inst){
+      w.mat.opacity = w.peak*level;
+      for(let i=0;i<w.flakes.length;i++){
+        const p = w.flakes[i];
+        p.y -= p.f*dt; if(p.y < w.ground) p.y = w.top;
+        _ad.position.set(p.x + Math.sin(t*p.sw+p.ph)*0.8, p.y, p.z + Math.cos(t*p.sw*0.8+p.ph)*0.8);
+        _ad.quaternion.copy(camera.quaternion); _ad.scale.setScalar(1); _ad.updateMatrix();
+        w.inst.setMatrixAt(i, _ad.matrix);
+      }
+      w.inst.instanceMatrix.needsUpdate = true;
+    } else if(w.veils){
+      for(const v of w.veils){
+        v.m.material.opacity = w.peak*level;
+        if(!reducedMotion){ v.m.position.x = v.bx+Math.sin(t*v.sp+v.ph)*2.5; v.m.position.z = v.bz+Math.cos(t*v.sp*0.8+v.ph)*2.5; }
+      }
+    }
+  }
+}
+
 function tickLore(t, dt){
+  tickLocalWeather(t, dt);
   moonHalo.quaternion.copy(camera.quaternion); // billboard halo
   let any = false;
   for(let i=0;i<LEAF_POOL;i++){

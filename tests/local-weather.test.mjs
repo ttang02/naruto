@@ -44,3 +44,12 @@ test('the scene draws it only when asked to, and skips the Land of Snow flakes w
   assert.match(source, /if\(!reducedMotion\)\{\s*\n?\s*const n = 130/);
   assert.match(source, /tickLocalWeather\(t, dt\);\s*\r?\n\s*moonHalo/);
 });
+
+test('the mist is laid on the real ground, once the relief exists', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/core/scene-bootstrap.js', import.meta.url), 'utf8');
+  // The relief is built after the scene, so heights are read at the first showing, not at construction.
+  assert.match(source, /if\(!w\.placed\)/);
+  assert.match(source, /ground\.heightAt\(v\.bx\+dx, v\.bz\+dz\)/);
+  assert.match(source, /v\.m\.position\.y = top \+ v\.lift/);
+});

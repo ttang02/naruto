@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import gsap from 'gsap';
 import { LOCATIONS, PALETTE } from '../data/world.js';
 import { NarutoLocalWeather } from '../features/local-weather.js';
+import { ground } from '../world/environment/ground.js';
 import { renderState } from './render-state.js';
 
 export function buildSceneBootstrap() {
@@ -646,19 +647,20 @@ const _localWeather = NarutoLocalWeather.SITES.map(site=>{
       group.add(inst);
     }
   } else {
-    // Mist: a few big soft planes laid low over the ground, drifting slowly.
+    // Mist: a few big soft planes laid low over the ground, drifting slowly. The relief does
+    // not exist yet when this runs, so each veil is lifted to the ground at its first showing.
     const veils = [];
     for(let i=0;i<5;i++){
-      const size = site.radius*(0.9+Math.random()*0.7);
+      const size = site.radius*(1.0+Math.random()*0.8);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(size,size),
         new THREE.MeshBasicMaterial({map:_softTex, color:0xe4ecef, transparent:true, opacity:0, depthWrite:false}));
       m.rotation.x = -Math.PI/2;
       const bx = cx+(Math.random()-0.5)*site.radius*1.2, bz = cz+(Math.random()-0.5)*site.radius*1.2;
-      m.position.set(bx, 1.8+Math.random()*0.4, bz);
+      m.position.set(bx, 2, bz);
       group.add(m);
-      veils.push({m, bx, bz, ph:Math.random()*6.28, sp:0.15+Math.random()*0.2});
+      veils.push({m, bx, bz, ph:Math.random()*6.28, sp:0.15+Math.random()*0.2, lift:0.7+Math.random()*0.5});
     }
-    Object.assign(piece, {veils, peak:0.3});
+    Object.assign(piece, {veils, peak:0.45, placed:false});
   }
   scene.add(group);
   return piece;
@@ -685,6 +687,15 @@ function tickLocalWeather(t, dt){
       }
       w.inst.instanceMatrix.needsUpdate = true;
     } else if(w.veils){
+      if(!w.placed){
+        // The highest ground under the veil and a little around it, so a hill never cuts through it.
+        w.placed = true;
+        for(const v of w.veils){
+          let top = -Infinity;
+          for(const [dx,dz] of [[0,0],[3,0],[-3,0],[0,3],[0,-3]]) top = Math.max(top, ground.heightAt(v.bx+dx, v.bz+dz));
+          v.m.position.y = top + v.lift;
+        }
+      }
       for(const v of w.veils){
         v.m.material.opacity = w.peak*level;
         if(!reducedMotion){ v.m.position.x = v.bx+Math.sin(t*v.sp+v.ph)*2.5; v.m.position.z = v.bz+Math.cos(t*v.sp*0.8+v.ph)*2.5; }

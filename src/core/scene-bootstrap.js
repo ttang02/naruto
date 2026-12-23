@@ -753,7 +753,7 @@ LOCATIONS.filter(l=>l.kind==='battle').forEach(l=>{
 
 /* ---------- Bijuu (tailed beasts) — floating chakra orbs at host villages ---------- */
 const BIJUU = [
-  {x:-32, z:15,  c:0xd9b36a, o:[0,0],    k:'tanuki', m2:0x2a6cc0, nm:'Shukaku', ja:'一尾・守鶴', jin:'Gaara',      vil:'Sunagakure', nat:'Vent / magnétisme'},  // 1 · Suna
+  {x:-32, z:15,  c:0xd9b36a, o:[4.6,2.4],k:'tanuki', m2:0x2a6cc0, nm:'Shukaku', ja:'一尾・守鶴', jin:'Gaara',      vil:'Sunagakure', nat:'Vent / magnétisme'},  // 1 · Suna
   {x:35,  z:-19, c:0x2f6fd0, o:[2.2,1],  k:'cat',    m2:0x101820, nm:'Matatabi', ja:'二尾・又旅', jin:'Yugito Nii', vil:'Kumogakure', nat:'Feu spectral'},  // 2 · Kumo
   {x:42,  z:7,   c:0x39c0c0, o:[2.2,0],  k:'turtle',              nm:'Isobu',    ja:'三尾・磯撫', jin:'Yagura',     vil:'Kirigakure', nat:'Eau / corail'},  // 3 · Kiri
   {x:-36, z:-14, c:0xc0392b, o:[2.2,1],  k:'ape',    m2:0x3aa05a, nm:'Son Gokū', ja:'四尾・孫悟空', jin:'Rōshi',    vil:'Iwagakure', nat:'Lave'}, // 4 · Iwa

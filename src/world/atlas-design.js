@@ -145,7 +145,7 @@ export function buildAtlasDesign({ stage, terrain, actors }) {
     let lodChanged=false;
     _bijuu.forEach((entry,index)=>{
       const targetDistance=Math.hypot(target.x-entry.m.position.x,target.z-entry.m.position.z);
-      const detailed=inspectionView&&targetDistance<8.5;
+      const detailed=inspectionView&&targetDistance<11;
       if(previousBijuuLod[index]!==detailed){
         entry.m.visible=detailed;
         entry.overviewProxy.visible=!detailed;

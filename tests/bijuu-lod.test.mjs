@@ -19,7 +19,7 @@ test('overview Bijuu use lightweight clickable chakra seals', async () => {
   assert.match(atlas, /Bijuu overview chakra ring/);
   assert.match(atlas, /Bijuu overview tails/);
   assert.match(atlas, /entry\.m\.visible=detailed/);
-  assert.match(atlas, /inspectionView&&targetDistance<8\.5/);
+  assert.match(atlas, /inspectionView&&targetDistance<11/);
   assert.match(scene, /b\.overviewProxy/);
   assert.match(ui, /b\.overviewProxy/);
 });

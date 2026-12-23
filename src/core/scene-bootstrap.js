@@ -11,6 +11,7 @@ import { NarutoLocalWeather } from '../features/local-weather.js';
 import { createBijuu } from '../characters/bijuu-models.js';
 import { ground } from '../world/environment/ground.js';
 import { renderState } from './render-state.js';
+import { dayNight } from './day-night.js';
 
 export function buildSceneBootstrap() {
 
@@ -849,7 +850,8 @@ function tickBijuu(t){
     b.h.position.copy(b.m.position); b.h.quaternion.copy(camera.quaternion);
     b.h.material.opacity = 0.3 + Math.sin(t*2+b.ph)*0.15;
     if(b.groundAura){ const sc=1+Math.sin(t*1.1+b.ph)*0.08; b.groundAura.scale.set(sc,1,sc); b.groundAura.material.opacity=0.08+Math.sin(t*1.4+b.ph*1.3)*0.05; }
-    const ei = 0.4 + Math.sin(t*2.5+b.ph)*0.2;
+    // eyes and marks glow harder as the light goes
+    const ei = (0.4 + Math.sin(t*2.5+b.ph)*0.2) * (1 + dayNight.level*1.6);
     if(b.mats) for(const mat of b.mats) mat.emissiveIntensity = ei;
     if(b.n){ b.n.position.set(b.m.position.x, b.m.position.y+1.6, b.m.position.z); b.n.quaternion.copy(camera.quaternion); }
     if(b.shadow){

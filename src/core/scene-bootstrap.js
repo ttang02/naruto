@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import gsap from 'gsap';
 import { LOCATIONS, PALETTE } from '../data/world.js';
 import { NarutoLocalWeather } from '../features/local-weather.js';
-import { createBijuu } from '../characters/bijuu-models.js';
+import { createBijuu, bijuuColors } from '../characters/bijuu-models.js';
 import { ground } from '../world/environment/ground.js';
 import { renderState } from './render-state.js';
 import { dayNight } from './day-night.js';
@@ -776,6 +776,9 @@ function _digitTex(txt){
 // The nine beasts are drawn in characters/bijuu-models.js.
 BIJUU.forEach((b,i)=>{
   const m = createBijuu(i, b);
+  // From here on the data carries the model's own colours, so the halo, the ground aura,
+  // the overview seal and the chakra bomb all match it. The model reads the original ones, once.
+  Object.assign(b, bijuuColors(i, b));
   m.position.set(b.x+b.o[0], 4.2, b.z+b.o[1]);
   m.scale.setScalar(1.6);
   scene.add(m);

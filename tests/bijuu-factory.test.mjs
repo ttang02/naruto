@@ -8,7 +8,7 @@ const models = await readFile(new URL('../src/characters/bijuu-models.js', impor
 const design = await readFile(new URL('../src/world/atlas-design.js', import.meta.url), 'utf8');
 
 test('the scene draws each beast with createBijuu at scale 1.6', () => {
-  assert.match(scene, /import \{ createBijuu \} from '\.\.\/characters\/bijuu-models\.js';/);
+  assert.match(scene, /import \{ createBijuu, bijuuColors \} from '\.\.\/characters\/bijuu-models\.js';/);
   assert.match(scene, /const m = createBijuu\(i, b\);/);
   assert.match(scene, /m\.scale\.setScalar\(1\.6\)/);
   assert.match(scene, /baseScale:1\.6/);
@@ -60,4 +60,12 @@ test('the render loop can swing the tails and pulse the glow', () => {
 test('meshes are not named, so the static batcher may still weld what it can', () => {
   // only the creature's own group is named; no part inside it is
   assert.doesNotMatch(models.replace(/group\.name = `Bijuu \$\{index \+ 1\}`;/, ''), /\.name\s*=/);
+});
+
+test('what surrounds a beast takes the colours of its model', () => {
+  assert.match(models, /export function bijuuColors\(index, data\)/);
+  assert.match(scene, /import \{ createBijuu, bijuuColors \} from/);
+  assert.match(scene, /Object\.assign\(b, bijuuColors\(i, b\)\);/);
+  // the model is built first, from the original colours, and only then are they replaced
+  assert.ok(scene.indexOf('createBijuu(i, b)') < scene.indexOf('bijuuColors(i, b)'));
 });

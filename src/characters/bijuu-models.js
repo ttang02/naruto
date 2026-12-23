@@ -756,6 +756,16 @@ const LOOKS = [
   { shift: 120 }, { shift: 150 }, { shift: 250 }, { shift: 190 },
 ];
 
+/* The colours a beast ends up with, so that what is drawn around it (its seal on
+   the overview, its aura on the ground, its halo) matches the model. */
+export function bijuuColors(index, data) {
+  const look = LOOKS[index];
+  const palette = new Parts(look.shift, look.c ? [look.c] : []);
+  const colors = { c: look.c ?? palette.tint(data.c) };
+  if (data.m2 !== undefined) colors.m2 = palette.tint(data.m2);
+  return colors;
+}
+
 export function createBijuu(index, data) {
   const look = LOOKS[index];
   const parts = new Parts(look.shift, look.c ? [look.c] : []);

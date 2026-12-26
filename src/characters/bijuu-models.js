@@ -360,9 +360,26 @@ function turtle(b, data) {
   b.eyes({ x: 0.14, y: 0.4, z: 1.15, color: 0xffe36a, w: 0.07, h: 0.05, tilt: 0.25 });
   // flippers
   b.pair((sx) => {
-    b.limb([[sx * 0.5, 0.0, 0.42], [sx * 0.78, -0.1, 0.62], [sx * 0.98, -0.05, 0.92]], 0.15, 0.07, skin);
-    b.add(sphere(0.1, 10, 8), skin, { p: [sx * 1.0, -0.05, 0.94], s: [1.4, 0.4, 1.2] });
-    b.limb([[sx * 0.5, 0.0, -0.5], [sx * 0.72, -0.1, -0.66], [sx * 0.86, -0.08, -0.86]], 0.14, 0.07, skin);
+    // front flippers: a shoulder, a bent arm and a broad paddle
+    b.add(sphere(0.22, 12, 10), skin, { p: [sx * 0.5, 0.0, 0.4], s: [1, 0.85, 1.1] });
+    b.limb([[sx * 0.5, 0.0, 0.42], [sx * 0.74, -0.17, 0.52], [sx * 0.93, -0.1, 0.8], [sx * 1.0, -0.05, 0.94]], 0.19, 0.075, skin);
+    b.add(sphere(0.13, 10, 8), skin, { p: [sx * 1.02, -0.06, 0.96], s: [1.9, 0.22, 1.5], r: [0, sx * 0.5, 0] });
+    b.add(sphere(0.12, 10, 8), skin, { p: [sx * 0.74, -0.15, 0.52], s: [1, 0.9, 1], ink: false });
+    // hind flippers: shorter and paddle shaped too
+    b.add(sphere(0.19, 12, 10), skin, { p: [sx * 0.5, 0.0, -0.5], s: [1, 0.85, 1.1] });
+    b.limb([[sx * 0.5, 0.0, -0.5], [sx * 0.7, -0.13, -0.62], [sx * 0.82, -0.1, -0.8], [sx * 0.88, -0.08, -0.9]], 0.17, 0.065, skin);
+    b.add(sphere(0.11, 10, 8), skin, { p: [sx * 0.9, -0.09, -0.92], s: [1.7, 0.22, 1.3], r: [0, -sx * 0.4, 0] });
+  });
+  // a row of rim scutes around the edge of the shell
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a);
+    if (z > 0.62) continue;
+    b.add(sphere(0.1, 8, 6), plate, { p: [x * 0.66, 0.1, z * 0.76 - 0.05], r: [0, a, 0], s: [1.2, 0.34, 0.7], ink: false });
+  }
+  // a heavy brow over each eye and full cheeks
+  b.pair((sx) => {
+    b.add(sphere(0.1, 10, 8), shell, { p: [sx * 0.15, 0.47, 1.1], r: [0, 0, -sx * 0.3], s: [1.3, 0.4, 1], ink: false });
+    b.add(sphere(0.12, 10, 8), skin, { p: [sx * 0.19, 0.25, 1.0], s: [0.9, 0.9, 1], ink: false });
   });
   // three short tails, each with a coral spine
   fan(3, 1.1).forEach((a) => {
@@ -418,6 +435,8 @@ function horse(b, data) {
   const white = b.m(data.c), shade = b.m(0xbfc4c8), red = b.m(data.m2), horn = b.m(0xf3ead2), dark = b.m(0x2a2630);
   b.add(sphere(0.38, 18, 14), white, { p: [0, 0.02, -0.02], s: [0.7, 0.7, 1.3] });
   b.add(sphere(0.3, 14, 10), white, { p: [0, 0.14, 0.34], s: [0.8, 1, 0.8] });
+  b.add(sphere(0.26, 14, 10), white, { p: [0, 0.0, 0.5], s: [0.95, 1, 0.8] });
+  b.add(sphere(0.3, 14, 10), white, { p: [0, 0.06, -0.34], s: [0.82, 0.92, 0.9] });
   b.add(sphere(0.3, 14, 10), shade, { p: [0, -0.12, 0.06], s: [0.55, 0.35, 1.2], ink: false });
   for (let k = 0; k < 3; k++) b.pair((sx) => b.add(sphere(0.1, 8, 6), red, { p: [sx * 0.24, 0.12 - k * 0.015, 0.24 - k * 0.22], r: [0, 0, sx * 0.4], s: [0.35, 1.5, 0.7], ink: false }));
   // a long neck and a horse's head with a single swept horn
@@ -428,12 +447,19 @@ function horse(b, data) {
   b.pair((sx) => {
     b.add(sphere(0.024, 8, 6), dark, { p: [sx * 0.045, 0.41, 1.44], ink: false });
     b.add(spike([sx * 0.09, 0.82, 1.02], [sx * 0.15, 1.12, 0.88], 0.065, 4), white);
-    // slender legs with red hooves
-    b.limb([[sx * 0.16, 0.0, 0.36], [sx * 0.16, -0.28, 0.4], [sx * 0.16, -0.52, 0.42]], 0.08, 0.045, white);
-    b.add(new THREE.CylinderGeometry(0.05, 0.062, 0.09, 8), red, { p: [sx * 0.16, -0.58, 0.42] });
-    b.add(sphere(0.18, 12, 10), white, { p: [sx * 0.2, -0.02, -0.4], s: [0.7, 1.05, 1] });
-    b.limb([[sx * 0.2, -0.18, -0.4], [sx * 0.2, -0.38, -0.32], [sx * 0.2, -0.52, -0.3]], 0.07, 0.045, white);
-    b.add(new THREE.CylinderGeometry(0.05, 0.062, 0.09, 8), red, { p: [sx * 0.2, -0.58, -0.3] });
+    // front legs with a shoulder, a knee and a fetlock, ending in red hooves
+    b.add(sphere(0.16, 12, 10), white, { p: [sx * 0.17, 0.0, 0.34], s: [0.8, 1.1, 1] });
+    b.limb([[sx * 0.17, -0.04, 0.34], [sx * 0.17, -0.2, 0.4], [sx * 0.17, -0.31, 0.38]], 0.11, 0.065, white);
+    b.add(sphere(0.07, 10, 8), white, { p: [sx * 0.17, -0.31, 0.4], ink: false });
+    b.limb([[sx * 0.17, -0.31, 0.39], [sx * 0.16, -0.46, 0.4], [sx * 0.16, -0.54, 0.41]], 0.058, 0.042, white);
+    b.add(sphere(0.052, 8, 6), white, { p: [sx * 0.16, -0.54, 0.41], ink: false });
+    b.add(new THREE.CylinderGeometry(0.056, 0.078, 0.11, 8), red, { p: [sx * 0.16, -0.61, 0.42] });
+    // hind legs: a strong thigh, the knee forward and the hock bent back
+    b.add(sphere(0.2, 12, 10), white, { p: [sx * 0.2, -0.02, -0.4], s: [0.72, 1.1, 1.1] });
+    b.limb([[sx * 0.2, -0.1, -0.4], [sx * 0.21, -0.3, -0.3], [sx * 0.2, -0.4, -0.5], [sx * 0.2, -0.54, -0.44]], 0.12, 0.045, white);
+    b.add(sphere(0.062, 10, 8), white, { p: [sx * 0.2, -0.4, -0.5], ink: false });
+    b.add(sphere(0.052, 8, 6), white, { p: [sx * 0.2, -0.54, -0.44], ink: false });
+    b.add(new THREE.CylinderGeometry(0.056, 0.078, 0.11, 8), red, { p: [sx * 0.2, -0.61, -0.44] });
   });
   b.add(spike([0, 0.8, 1.12], [0, 1.3, 1.46], 0.065, 8), horn);
   b.add(new THREE.TorusGeometry(0.065, 0.014, 6, 12), red, { p: [0, 0.88, 1.18], r: [Math.PI / 2 - 0.7, 0, 0], ink: false });
@@ -649,11 +675,13 @@ function apeDetail(b, data) {
 function horseDetail(b, data) {
   const white = b.m(data.c), shade = b.m(0xbfc4c8), red = b.m(data.m2), bone = b.m(horn);
   b.pair((sx) => {
-    b.band([sx * 0.16, -0.46, 0.42], 0.06, 0.014, red);
-    b.band([sx * 0.2, -0.47, -0.3], 0.06, 0.014, red);
-    b.band([sx * 0.16, -0.22, 0.4], 0.07, 0.012, shade);
-    b.add(spike([sx * 0.16, -0.5, 0.36], [sx * 0.16, -0.6, 0.3], 0.05, 4), white, { ink: false });
-    b.add(spike([sx * 0.2, -0.52, -0.34], [sx * 0.2, -0.6, -0.4], 0.05, 4), white, { ink: false });
+    b.band([sx * 0.16, -0.5, 0.41], 0.055, 0.014, red);
+    b.band([sx * 0.2, -0.49, -0.44], 0.05, 0.014, red);
+    b.band([sx * 0.17, -0.22, 0.4], 0.09, 0.012, shade);
+    for (let k = 0; k < 3; k++) {
+      b.add(spike([sx * (0.15 + k * 0.012), -0.54, 0.35], [sx * (0.15 + k * 0.02), -0.66, 0.26 - k * 0.02], 0.045, 4), white, { ink: false });
+      b.add(spike([sx * (0.19 + k * 0.012), -0.54, -0.5], [sx * (0.19 + k * 0.02), -0.66, -0.58 - k * 0.02], 0.045, 4), white, { ink: false });
+    }
     b.add(spike([sx * 0.12, 0.84, 1.0], [sx * 0.14, 0.98, 0.96], 0.04, 4), red, { ink: false });
     for (let k = 0; k < 3; k++) b.add(sphere(0.05, 8, 6), shade, { p: [sx * (0.17 + k * 0.01), 0.36 + k * 0.1, 0.62 + k * 0.1], s: [0.5, 1.2, 1], ink: false });
   });

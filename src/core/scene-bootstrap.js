@@ -757,10 +757,10 @@ const BIJUU = [
   {x:35,  z:-19, c:0x2f6fd0, o:[2.2,1],  k:'cat',    m2:0x101820, nm:'Matatabi', ja:'二尾・又旅', jin:'Yugito Nii', vil:'Kumogakure', nat:'Feu spectral'},  // 2 · Kumo
   {x:42,  z:7,   c:0x39c0c0, o:[2.2,0],  k:'turtle',              nm:'Isobu',    ja:'三尾・磯撫', jin:'Yagura',     vil:'Kirigakure', nat:'Eau / corail'},  // 3 · Kiri
   {x:-36, z:-14, c:0xc0392b, o:[2.2,1],  k:'ape',    m2:0x3aa05a, nm:'Son Gokū', ja:'四尾・孫悟空', jin:'Rōshi',    vil:'Iwagakure', nat:'Lave'}, // 4 · Iwa
-  {x:-36, z:-14, c:0xeceae0, o:[-2.2,-1],k:'horse',  m2:0xc0392b, nm:'Kokuō',    ja:'五尾・穆王', jin:'Han',        vil:'Iwagakure', nat:'Vapeur'},  // 5 · Iwa
+  {x:-36, z:-14, c:0xeceae0, o:[1.5,5.5], k:'horse',  m2:0xc0392b, nm:'Kokuō',    ja:'五尾・穆王', jin:'Han',        vil:'Iwagakure', nat:'Vapeur'},  // 5 · Iwa
   {x:42,  z:7,   c:0x9a6ad9, o:[-2.2,-1],k:'slug',                nm:'Saiken',   ja:'六尾・犀犬', jin:'Utakata',    vil:'Kirigakure', nat:'Acide'},  // 6 · Kiri
   {x:-15, z:8,   c:0x4caf50, o:[0,0],    k:'beetle',              nm:'Chōmei',   ja:'七尾・重明', jin:'Fū',         vil:'Takigakure', nat:'Écailles aveuglantes'},  // 7 · Taki
-  {x:35,  z:-19, c:0x7a3a9a, o:[-2.2,-1],k:'ox',                  nm:'Gyūki',    ja:'八尾・牛鬼', jin:'Killer Bee', vil:'Kumogakure', nat:'Encre / tentacules'},  // 8 · Kumo
+  {x:35,  z:-19, c:0x7a3a9a, o:[-8.7,2.7],k:'ox',                  nm:'Gyūki',    ja:'八尾・牛鬼', jin:'Killer Bee', vil:'Kumogakure', nat:'Encre / tentacules'},  // 8 · Kumo
   {x:-3,  z:-5,  c:0xff7a1a, o:[12.6,-1.5], k:'fox',    m2:0xfff0d0, nm:'Kurama',   ja:'九尾・九喇嘛', jin:'Naruto Uzumaki', vil:'Konohagakure', nat:'Chakra colossal'}, // 9 · Konoha
 ];
 const _bijuu = [];

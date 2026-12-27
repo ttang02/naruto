@@ -141,7 +141,8 @@ export async function openAtlas() {
     return result.value;
   }
 
-  async function waitFor(expression, { timeout = 8000, what = expression } = {}) {
+  // 20 s: a first focus on a big village compiles shaders, and a machine busy with other work answers several times slower. A real hang still fails.
+  async function waitFor(expression, { timeout = 20000, what = expression } = {}) {
     const end = Date.now() + timeout;
     for (;;) {
       const value = await run(expression).catch(() => undefined);

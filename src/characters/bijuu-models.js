@@ -518,7 +518,7 @@ function slug(b, data) {
 
 /* ----------------------------------------------------------------- 7 · beetle */
 function beetle(b, data) {
-  const shell = b.m(0x3d9a4a), deep = b.m(0x1f5c33), head = b.m(0x2c5a3e), amber = b.m(0xd8c65a), horn = b.m(0xf1e6c8), glow = b.m(0xffef7a, { glow: true }), wing = b.m(0xbff0e0, { alpha: 0.42 });
+  const shell = b.m(0x3d9a4a), deep = b.m(0x1f5c33), head = b.m(0x5ca46c), leg = b.m(0x3f8a4e), amber = b.m(0xd8c65a), horn = b.m(0xf1e6c8), glow = b.m(0xffef7a, { glow: true }), wing = b.m(0xbff0e0, { alpha: 0.42 });
   b.add(sphere(0.3, 16, 12), deep, { p: [0, 0.12, 0.2] });
   b.add(sphere(0.32, 16, 12), amber, { p: [0, 0.0, -0.42], s: [0.85, 0.8, 1.3] });
   for (let k = 0; k < 3; k++) b.add(new THREE.TorusGeometry(0.2 - k * 0.025, 0.014, 6, 18), deep, { p: [0, 0.0, -0.3 - k * 0.2], r: [0, 0, 0], s: [1, 0.95, 1], ink: false });
@@ -527,7 +527,7 @@ function beetle(b, data) {
     b.add(sphere(0.4, 16, 12), shell, { p: [sx * 0.2, 0.3, -0.14], r: [0, 0, sx * -0.1], s: [0.55, 0.5, 1.25] });
     // six slender legs
     [[0.28, 0.3], [0.08, 0.34], [-0.15, 0.3]].forEach(([z, out], k) => {
-      b.limb([[sx * 0.14, -0.02, z], [sx * (0.14 + out), -0.12, z + 0.05 * (k - 1)], [sx * (0.1 + out * 1.3), -0.44, z + 0.12 * (k - 1)]], 0.045, 0.028, head, { radial: 6 });
+      b.limb([[sx * 0.14, -0.02, z], [sx * (0.14 + out), -0.12, z + 0.05 * (k - 1)], [sx * (0.1 + out * 1.3), -0.44, z + 0.12 * (k - 1)]], 0.045, 0.028, leg, { radial: 6 });
     });
     // great translucent wings
     b.add(sphere(0.5, 14, 6), wing, { p: [sx * 0.62, 0.52, -0.18], r: [0, sx * 0.3, sx * 0.3], s: [1.3, 0.05, 0.5], ink: false });
@@ -537,7 +537,6 @@ function beetle(b, data) {
     b.add(sphere(0.1, 12, 10), glow, { p: [sx * 0.14, 0.2, 0.62], ink: false });
     b.limb([[sx * 0.06, 0.28, 0.62], [sx * 0.16, 0.5, 0.74], [sx * 0.26, 0.66, 0.86]], 0.025, 0.012, head, { radial: 5 });
   });
-  b.add(new THREE.BoxGeometry(0.02, 0.02, 0.82), deep, { p: [0, 0.57, -0.14], ink: false });
   b.add(sphere(0.24, 14, 10), head, { p: [0, 0.14, 0.58], s: [1, 0.9, 1] });
   b.limb([[0, 0.3, 0.6], [0, 0.56, 0.78], [0, 0.66, 1.0]], 0.07, 0.03, horn, { radial: 6 });
   b.add(spike([0, 0.62, 0.9], [0, 0.82, 0.96], 0.03, 5), horn, { ink: false });
@@ -729,7 +728,12 @@ function beetleDetail(b, data) {
     b.add(spike([sx * 0.1, 0.08, 0.84], [sx * 0.07, 0.04, 0.94], 0.025, 4), horn1, { ink: false });
     b.add(spike([sx * 0.16, 0.34, 0.5], [sx * 0.22, 0.42, 0.46], 0.04, 4), horn1, { ink: false });
   });
-  for (let k = 0; k < 3; k++) b.add(new THREE.BoxGeometry(0.09 - k * 0.012, 0.012, 0.02), glow, { p: [0, 0.62 - k * 0.0, -0.02 - k * 0.2], ink: false });
+  b.add(sphere(0.13, 12, 10), amber, { p: [0, 0.1, 0.8], s: [1.25, 0.6, 0.55], ink: false });
+  b.add(new THREE.TorusGeometry(0.07, 0.012, 6, 14, Math.PI), dark, { p: [0, 0.05, 0.85], r: [0, 0, Math.PI], ink: false });
+  b.pair((sx) => {
+    b.add(new THREE.TorusGeometry(0.104, 0.014, 6, 18), dark, { p: [sx * 0.14, 0.2, 0.655], r: [0, sx * 0.2, 0], ink: false });
+    for (const z of [-0.3, -0.04, 0.2]) b.add(new THREE.BoxGeometry(0.1, 0.012, 0.025), glow, { p: [sx * 0.2, 0.3 + 0.2 * Math.sqrt(Math.max(0, 1 - ((z + 0.14) / 0.5) ** 2)) + 0.006, z], ink: false });
+  });
   b.add(sphere(0.06, 8, 6), glow, { p: [0, 0.3, 0.8], s: [1, 0.7, 0.6], ink: false });
 }
 

@@ -1,3 +1,6 @@
 
 # Local 3D generation toolchain (TripoSR, PyTorch): large, machine-specific
 .gen3d/
+
+# Personal Claude Code settings
+.claude/settings.local.json

@@ -1,0 +1,38 @@
+# Publishes the atlas on GitHub Pages at each push on main.
+# Needs Settings > Pages > Source set to "GitHub Actions".
+name: Publier le site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # Only what the page loads: no tests, Blender files or source images.
+      - name: Rassembler les fichiers du site
+        run: |
+          mkdir _site
+          cp -r index.html styles.css src assets vendor _site/
+          rm -rf _site/assets/heroes/sources
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploiement
+        uses: actions/deploy-pages@v4

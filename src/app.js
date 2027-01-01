@@ -24,9 +24,10 @@ import './features/shortcuts.js';
 import './features/view-url.js';
 import './features/cinematic-controller.js';
 import { loadHeroAssets } from './world/hero-assets.js';
+import { loadBeastAssets } from './characters/beast-assets.js';
 
 
-const BUILD_VERSION = 'atlas-2026.12.08.28';
+const BUILD_VERSION = 'atlas-2026.12.08.29';
 document.documentElement.dataset.build = BUILD_VERSION;
 
 /* The builders run to completion once started, so between two of them the page
@@ -44,6 +45,7 @@ try {
   const stage = await buildWorld({ breathe });
   // Generated assets arrive after the world is up and never hold it back.
   loadHeroAssets(stage.scene, { renderer: stage.renderer, version: BUILD_VERSION });
+  loadBeastAssets(stage._bijuu, { renderer: stage.renderer, version: BUILD_VERSION });
 } catch (error) {
   console.error(error);
   document.getElementById('boot-error')?.style.setProperty('display', 'flex');

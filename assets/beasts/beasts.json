@@ -1,0 +1,5 @@
+{
+  "assets": [
+    { "tails": 9, "file": "renard.glb", "enabled": false }
+  ]
+}

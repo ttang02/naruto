@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const INK = 0x151319;
+export const INK = 0x151319;
 const UP = new THREE.Vector3(0, 1, 0);
 const _matrix = new THREE.Matrix4();
 const _quat = new THREE.Quaternion();
@@ -23,7 +23,7 @@ const _euler = new THREE.Euler();
 
 let _ramp = null;
 /* Light in four flat steps: the cel-shaded look of the rest of the atlas. */
-function ramp() {
+export function ramp() {
   if (!_ramp) {
     _ramp = new THREE.DataTexture(new Uint8Array([84, 148, 206, 255]), 4, 1, THREE.RedFormat);
     _ramp.minFilter = _ramp.magFilter = THREE.NearestFilter;

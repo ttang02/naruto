@@ -447,6 +447,17 @@ describe('share the view', { timeout: 120000 }, () => {
   });
 });
 
+describe('sculpted beasts', { timeout: 120000 }, () => {
+  test('the fox from Blender stands in for the drawn one when the address asks for it', async () => {
+    await page.open('?phase=all&sculpt=1');
+    await page.waitFor('window.NarutoBeastAssets', { what: 'the sculpted beasts' });
+    assert.deepEqual(await page.run('window.NarutoBeastAssets.placed'), [9]);
+    await page.open();
+    await page.waitFor('window.NarutoBeastAssets', { what: 'the beast list' });
+    assert.deepEqual(await page.run('window.NarutoBeastAssets.placed'), []);
+  });
+});
+
 test('nothing was reported in the console along the way', () => {
   assert.deepEqual(page.errors, []);
 });

@@ -221,11 +221,12 @@ const rays = fan;
 
 /* ------------------------------------------------------------------ 9 · fox */
 function fox(b, data) {
-  const orange = b.m(data.c), deep = b.m(0xe05a10), cream = b.m(0xfff0d0), dark = b.m(0x2a1a14);
+  const orange = b.m(data.c), deep = b.m(0xe05a10), cream = b.m(0xffab5c), dark = b.m(0x2a1a14);
   b.add(sphere(0.4, 18, 14), orange, { p: [0, 0.04, -0.02], s: [0.82, 0.8, 1.2] });
   b.add(sphere(0.34, 16, 12), orange, { p: [0, 0.08, -0.34], s: [0.9, 0.85, 1] });
   b.add(sphere(0.4, 14, 10), cream, { p: [0, -0.1, 0.1], s: [0.56, 0.4, 0.92], ink: false });
   for (let i = 0; i < 5; i++) b.add(spike([-0.16 + i * 0.08, 0.02, 0.38], [-0.16 + i * 0.08, -0.22, 0.46], 0.06), cream, { ink: false });
+  b.limb([[0, 0.14, 0.24], [0, 0.3, 0.38], [0, 0.46, 0.48]], 0.25, 0.19, orange);
   // head: a wedge, with a long snout, cheek ruffs and tall ears
   b.add(sphere(0.25, 16, 12), orange, { p: [0, 0.48, 0.5], s: [1.04, 0.9, 1] });
   b.add(spike([0, 0.47, 0.6], [0, 0.43, 0.97], 0.14, 8), orange, { w: 0.012 });
@@ -234,26 +235,28 @@ function fox(b, data) {
   b.pair((sx) => {
     b.add(spike([sx * 0.18, 0.42, 0.5], [sx * 0.42, 0.36, 0.36], 0.1), cream, { w: 0.01 });
     b.add(spike([sx * 0.12, 0.66, 0.46], [sx * 0.26, 1.12, 0.3], 0.13), orange);
-    b.add(spike([sx * 0.125, 0.68, 0.5], [sx * 0.25, 1.04, 0.35], 0.075), dark, { ink: false });
+    b.add(spike([sx * 0.135, 0.68, 0.53], [sx * 0.262, 1.1, 0.345], 0.095), dark, { ink: false });
     for (let k = 0; k < 3; k++) b.add(new THREE.BoxGeometry(0.17 - k * 0.025, 0.016, 0.02), dark, { p: [sx * (0.22 + k * 0.025), 0.43 - k * 0.04, 0.67 - k * 0.02], r: [0, sx * 0.9, sx * (-0.2 + k * 0.1)], ink: false });
-    // front legs: orange above, dark socks below
+    // front legs
     b.limb([[sx * 0.2, 0.02, 0.3], [sx * 0.2, -0.22, 0.36], [sx * 0.2, -0.38, 0.4]], 0.1, 0.075, orange);
-    b.limb([[sx * 0.2, -0.3, 0.38], [sx * 0.2, -0.46, 0.4], [sx * 0.2, -0.56, 0.45]], 0.075, 0.07, dark);
-    b.add(sphere(0.095, 10, 8), dark, { p: [sx * 0.2, -0.56, 0.47], s: [1, 0.7, 1.4] });
+    b.limb([[sx * 0.2, -0.3, 0.38], [sx * 0.2, -0.46, 0.4], [sx * 0.2, -0.56, 0.45]], 0.075, 0.07, orange);
+    b.add(sphere(0.095, 10, 8), orange, { p: [sx * 0.2, -0.56, 0.47], s: [1, 0.7, 1.4] });
     // hind legs
     b.add(sphere(0.2, 12, 10), orange, { p: [sx * 0.26, -0.06, -0.38], s: [0.7, 1, 1.05] });
-    b.limb([[sx * 0.26, -0.18, -0.4], [sx * 0.24, -0.4, -0.34], [sx * 0.24, -0.52, -0.22]], 0.08, 0.065, dark);
-    b.add(sphere(0.095, 10, 8), dark, { p: [sx * 0.24, -0.56, -0.18], s: [1, 0.7, 1.4] });
+    b.limb([[sx * 0.26, -0.18, -0.4], [sx * 0.24, -0.4, -0.34], [sx * 0.24, -0.52, -0.22]], 0.08, 0.065, orange);
+    b.add(sphere(0.095, 10, 8), orange, { p: [sx * 0.24, -0.56, -0.18], s: [1, 0.7, 1.4] });
   });
+  // dark rims that run from the eyes towards the ears
+  b.pair((sx) => b.add(sphere(1, 12, 8), dark, { p: [sx * 0.13, 0.56, 0.69], r: [0, sx * 0.35, sx * 0.4], s: [0.115, 0.07, 0.04], ink: false }));
   b.eyes({ x: 0.115, y: 0.55, z: 0.72, color: 0xff3b2a });
   // nine tails
   const tailMaterial = b.m(0xffffff, { vertex: true });
-  const base = b.col(data.c), tip = b.col(0xfff0d0);
+  const base = b.col(data.c);
   fan(9, 2.1).forEach((a, i) => {
     const s = Math.sin(a), c = Math.cos(a), len = 1.15 - Math.abs(a) * 0.1;
     b.tail([0, 0.12, -0.5], [[0, 0, 0], [s * 0.3, 0.28 * c, -0.32], [s * 0.72, 0.62 * c + 0.05, -0.52], [s * 0.98 * len, 0.98 * c * len, -0.5]], 0.15, 0.04, tailMaterial, {
       bulge: 0.09,
-      paint: (t) => (t > 0.8 ? tip : (t > 0.58 && t < 0.66 ? b.col(0x4a2210) : base.clone().lerp(b.col(0xe05a10), t * 0.5))),
+      paint: (t) => base.clone().lerp(b.col(0xd94f0c), t * 0.7),
       rot: [0, (i % 2 ? -1 : 1) * 0.05, 0],
     });
   });
@@ -761,17 +764,17 @@ function oxDetail(b, data) {
 }
 
 function foxDetail(b, data) {
-  const orange = b.m(data.c), cream = b.m(0xfff0d0), dark = b.m(0x2a1a14), bone = b.m(horn), deep = b.m(0xe05a10);
+  const orange = b.m(data.c), cream = b.m(0xffab5c), dark = b.m(0x2a1a14), bone = b.m(horn), deep = b.m(0xe05a10);
   b.pair((sx) => {
-    b.claws([sx * 0.2, -0.6, 0.56], 3, 0.04, 0.08, cream);
-    b.claws([sx * 0.24, -0.6, -0.1], 3, 0.04, 0.07, cream);
+    b.claws([sx * 0.2, -0.6, 0.56], 3, 0.04, 0.08, bone);
+    b.claws([sx * 0.24, -0.6, -0.1], 3, 0.04, 0.07, bone);
     b.add(spike([sx * 0.16, 0.36, 0.52], [sx * 0.36, 0.24, 0.46], 0.08, 5), cream, { w: 0.01 });
     b.add(spike([sx * 0.12, 0.32, 0.56], [sx * 0.26, 0.18, 0.54], 0.06, 5), cream, { w: 0.01 });
     b.add(new THREE.BoxGeometry(0.012, 0.16, 0.012), dark, { p: [sx * 0.15, 0.4, 0.76], r: [0, sx * 0.4, sx * 0.1], ink: false });
     b.add(spike([sx * 0.05, 0.4, 0.9], [sx * 0.05, 0.33, 0.92], 0.014, 4), bone, { ink: false });
     b.add(spike([sx * 0.2, 0.0, 0.34], [sx * 0.24, -0.12, 0.28], 0.07, 4), deep, { ink: false });
     b.add(spike([sx * 0.3, -0.04, -0.34], [sx * 0.38, -0.14, -0.4], 0.07, 4), deep, { ink: false });
-    b.band([sx * 0.2, -0.34, 0.4], 0.075, 0.016, dark);
+    b.band([sx * 0.2, -0.34, 0.4], 0.075, 0.016, deep);
   });
   b.add(spike([0, 0.64, 0.62], [0, 0.76, 0.54], 0.03, 4), dark, { ink: false });
   for (let k = 0; k < 5; k++) b.add(spike([-0.16 + k * 0.08, 0.04, -0.4], [-0.16 + k * 0.08, 0.0, -0.5], 0.04, 4), deep, { ink: false });
@@ -785,7 +788,7 @@ const DETAILS = [tanukiDetail, catDetail, turtleDetail, apeDetail, horseDetail, 
    fourth-from-last a body colour chosen by hand because white has no hue to turn. */
 const LOOKS = [
   { shift: 150 }, { shift: 160 }, { shift: 80 }, { shift: 95 }, { shift: 190, c: 0xd7cfee },
-  { shift: 120 }, { shift: 150 }, { shift: 250 }, { shift: 190 },
+  { shift: 120 }, { shift: 150 }, { shift: 250 }, { shift: 0 },
 ];
 
 /* The colours a beast ends up with, so that what is drawn around it (its seal on

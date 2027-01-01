@@ -8,7 +8,7 @@ const read = path => readFile(new URL(path, root), 'utf8');
 
 test('Chomei is positioned at the Takigakure landmark', async () => {
   const source = await read('src/core/scene-bootstrap.js');
-  assert.match(source, /\{x:-15, z:8,\s+c:0x4caf50[^\n]+nm:'Chōmei'/);
+  assert.match(source, /\{x:-15, z:8,\s+c:0x2f63bd[^\n]+nm:'Chōmei'/);
 });
 
 test('overview Bijuu use lightweight clickable chakra seals', async () => {

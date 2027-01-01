@@ -337,7 +337,7 @@ function cat(b, data) {
 
 /* ---------------------------------------------------------------- 3 · turtle */
 function turtle(b, data) {
-  const skin = b.m(0x4fb8ae), shell = b.m(0x2a6f6a), plate = b.m(0x3a8a82), belly = b.m(0xe6d9a8), coral = b.m(0xf0866a), dark = b.m(0x1d3b3a);
+  const skin = b.m(0x93a59e), shell = b.m(0x566b68), plate = b.m(0x74897f), belly = b.m(0xe6d9a8), coral = b.m(0xc9605a), dark = b.m(0x1d3b3a);
   b.add(sphere(0.62, 22, 14), shell, { p: [0, 0.2, -0.06], s: [1, 0.62, 1.15] });
   b.add(sphere(0.55, 18, 12), plate, { p: [0, 0.3, -0.06], s: [0.78, 0.5, 0.92], ink: false });
   b.add(new THREE.TorusGeometry(0.62, 0.06, 8, 30), plate, { p: [0, 0.04, -0.05], r: [Math.PI / 2, 0, 0], s: [1, 1.15, 1] });
@@ -360,7 +360,7 @@ function turtle(b, data) {
   b.add(new THREE.TorusGeometry(0.1, 0.012, 6, 14, Math.PI), dark, { p: [0, 0.2, 1.3], r: [0, 0, Math.PI], ink: false });
   [-1, 1].forEach((sx) => b.add(spike([sx * 0.13, 0.5, 0.88], [sx * 0.3, 0.7, 0.7], 0.07), coral));
   b.add(spike([0, 0.55, 0.92], [0, 0.78, 0.8], 0.07), coral);
-  b.eyes({ x: 0.14, y: 0.4, z: 1.15, color: 0xffe36a, w: 0.07, h: 0.05, tilt: 0.25 });
+  b.eyes({ x: 0.14, y: 0.4, z: 1.15, color: 0xffd23a, w: 0.07, h: 0.05, tilt: 0.25 });
   // flippers
   b.pair((sx) => {
     // front flippers: a shoulder, a bent arm and a broad paddle
@@ -435,7 +435,7 @@ function ape(b, data) {
 
 /* ------------------------------------------------------------------- 5 · horse */
 function horse(b, data) {
-  const white = b.m(data.c), shade = b.m(0xbfc4c8), red = b.m(data.m2), horn = b.m(0xf3ead2), dark = b.m(0x2a2630);
+  const white = b.m(data.c), shade = b.m(0xbfc4c8), red = b.m(data.m2), horn = b.m(0xc98f6e), dark = b.m(0x2a2630);
   b.add(sphere(0.38, 18, 14), white, { p: [0, 0.02, -0.02], s: [0.7, 0.7, 1.3] });
   b.add(sphere(0.3, 14, 10), white, { p: [0, 0.14, 0.34], s: [0.8, 1, 0.8] });
   b.add(sphere(0.26, 14, 10), white, { p: [0, 0.0, 0.5], s: [0.95, 1, 0.8] });
@@ -469,7 +469,7 @@ function horse(b, data) {
   // the fin of a dolphin on the back
   b.add(spike([0, 0.32, -0.08], [0, 0.82, -0.52], 0.2, 4), white, { s: [0.22, 1, 1] });
   b.add(spike([0, 0.34, -0.12], [0, 0.7, -0.44], 0.12, 4), red, { s: [0.26, 1, 1], ink: false });
-  b.eyes({ x: 0.115, y: 0.7, z: 1.17, color: 0xff6a4a, w: 0.05, h: 0.034, tilt: 0.3, yaw: 0.6 });
+  b.eyes({ x: 0.115, y: 0.7, z: 1.17, color: 0x35c4b8, w: 0.05, h: 0.034, tilt: 0.3, yaw: 0.6 });
   // five long tails that end in flukes
   const tailMaterial = b.m(0xffffff, { vertex: true });
   const base = b.col(data.c), tip = b.col(data.m2);
@@ -488,7 +488,7 @@ function horse(b, data) {
 
 /* -------------------------------------------------------------------- 6 · slug */
 function slug(b, data) {
-  const body = b.m(data.c), deep = b.m(0x6f4fb0), foot = b.m(0xeadcff), acid = b.m(0xa4ff6a, { glow: true }), bubble = b.m(0xd6c4ff, { alpha: 0.36 });
+  const body = b.m(data.c), deep = b.m(0x7fb2d8), foot = b.m(0xf2faff), acid = b.m(0xa8e6ff, { glow: true }), bubble = b.m(0xcfeaff, { alpha: 0.36 });
   b.add(taperTube([[0, -0.1, -0.78], [0, -0.02, -0.2], [0, 0.14, 0.34], [0, 0.34, 0.74]], 0.17, 0.2, { bulge: 0.14, radial: 12, seg: 20 }), body, { w: 0.016 });
   b.add(sphere(0.2, 12, 10), body, { p: [0, -0.1, -0.78] });
   b.add(sphere(0.34, 16, 10), foot, { p: [0, -0.22, -0.02], s: [0.95, 0.26, 2.3], ink: false });
@@ -500,14 +500,14 @@ function slug(b, data) {
     b.limb([[sx * 0.1, 0.62, 0.8], [sx * 0.16, 0.8, 0.86], [sx * 0.2, 0.96, 0.92]], 0.05, 0.03, body, { radial: 6 });
     b.add(sphere(0.045, 8, 6), acid, { p: [sx * 0.2, 0.98, 0.93], ink: false });
   });
-  b.eyes({ x: 0.13, y: 0.46, z: 1.0, color: 0xfff4a8, w: 0.07, h: 0.05, tilt: 0.26 });
+  b.eyes({ x: 0.13, y: 0.46, z: 1.0, color: 0x3a4a66, w: 0.07, h: 0.05, tilt: 0.26 });
   // six tails like thick dripping tendrils
   const tailMaterial = b.m(0xffffff, { vertex: true });
-  const base = b.col(data.c), tip = b.col(0xa4ff6a);
+  const base = b.col(data.c), tip = b.col(0xa8e6ff);
   fan(6, 2.2).forEach((a) => {
     const s = Math.sin(a);
     b.tail([0, 0.02, -0.82], [[0, 0, 0], [s * 0.26, 0.12, -0.3], [s * 0.52, 0.34, -0.5], [s * 0.7, 0.6, -0.56]], 0.13, 0.05, tailMaterial, {
-      bulge: 0.03, paint: (t) => (t > 0.84 ? tip : (t > 0.5 && t < 0.6 ? b.col(0x3a2a7a) : base)),
+      bulge: 0.03, paint: (t) => (t > 0.84 ? tip : (t > 0.5 && t < 0.6 ? b.col(0x74a5cc) : base)),
       extra: (mesh) => {
         const drop = new THREE.Mesh(sphere(0.06, 8, 6), acid);
         drop.position.set(s * 0.7, 0.6, -0.56);
@@ -521,7 +521,7 @@ function slug(b, data) {
 
 /* ----------------------------------------------------------------- 7 · beetle */
 function beetle(b, data) {
-  const shell = b.m(0x3d9a4a), deep = b.m(0x1f5c33), head = b.m(0x5ca46c), leg = b.m(0x3f8a4e), amber = b.m(0xd8c65a), horn = b.m(0xf1e6c8), glow = b.m(0xffef7a, { glow: true }), wing = b.m(0xbff0e0, { alpha: 0.42 });
+  const shell = b.m(0x2f63bd), deep = b.m(0x1c3870), head = b.m(0x3f78cc), leg = b.m(0x2e59a6), amber = b.m(0xec9440), horn = b.m(0xf1e6c8), glow = b.m(0xffef7a, { glow: true }), wing = b.m(0xffc98a, { alpha: 0.42 });
   b.add(sphere(0.3, 16, 12), deep, { p: [0, 0.12, 0.2] });
   b.add(sphere(0.32, 16, 12), amber, { p: [0, 0.0, -0.42], s: [0.85, 0.8, 1.3] });
   for (let k = 0; k < 3; k++) b.add(new THREE.TorusGeometry(0.2 - k * 0.025, 0.014, 6, 18), deep, { p: [0, 0.0, -0.3 - k * 0.2], r: [0, 0, 0], s: [1, 0.95, 1], ink: false });
@@ -545,7 +545,7 @@ function beetle(b, data) {
   b.add(spike([0, 0.62, 0.9], [0, 0.82, 0.96], 0.03, 5), horn, { ink: false });
   // seven filaments from the tail, each ending in a lit bead
   const tailMaterial = b.m(0xffffff, { vertex: true });
-  const base = b.col(data.c), tip = b.col(0xd0ff6a);
+  const base = b.col(data.c), tip = b.col(0xffa84e);
   fan(7, 1.7).forEach((a) => {
     const s = Math.sin(a);
     b.tail([0, -0.04, -0.78], [[0, 0, 0], [s * 0.2, -0.04, -0.24], [s * 0.44, -0.1, -0.5], [s * 0.64, -0.2, -0.72]], 0.055, 0.02, tailMaterial, {
@@ -561,7 +561,7 @@ function beetle(b, data) {
 
 /* ------------------------------------------------------------------- 8 · ox */
 function ox(b, data) {
-  const hide = b.m(data.c), deep = b.m(0x4a2260), pale = b.m(0xc9a0dd), horn = b.m(0xf1e6c8), hoof = b.m(0x241830);
+  const hide = b.m(data.c), deep = b.m(0x54303f), pale = b.m(0xdcb8a4), horn = b.m(0xf1e6c8), hoof = b.m(0x241830);
   b.add(sphere(0.45, 18, 14), hide, { p: [0, 0.04, 0.0], s: [0.88, 0.85, 1.15] });
   b.add(sphere(0.3, 14, 10), hide, { p: [0, 0.34, 0.16], s: [1.05, 0.9, 1] });
   b.add(sphere(0.4, 14, 10), pale, { p: [0, -0.16, 0.1], s: [0.6, 0.36, 1], ink: false });
@@ -584,11 +584,11 @@ function ox(b, data) {
   b.eyes({ x: 0.14, y: 0.45, z: 0.9, color: 0xff7a3a, w: 0.065, h: 0.04, tilt: 0.4, yaw: 0.4 });
   // eight tentacles behind, curling out
   const tailMaterial = b.m(0xffffff, { vertex: true });
-  const base = b.col(data.c), tip = b.col(0xd9a7e8);
+  const base = b.col(data.c), tip = b.col(0xdcb8a4);
   fan(8, 2.6).forEach((a, i) => {
     const s = Math.sin(a), lift = (i % 2) * 0.16;
     b.tail([0, 0.02 + lift * 0.4, -0.5], [[0, 0, 0], [s * 0.3, 0.06 + lift, -0.3], [s * 0.66, 0.0 + lift, -0.58], [s * 0.88, 0.2 + lift, -0.82], [s * 0.74, 0.38 + lift, -0.9]], 0.14, 0.04, tailMaterial, {
-      bulge: 0.02, paint: (t) => (t > 0.8 ? tip : ((t * 7) % 1 < 0.22 ? b.col(0x4f2468) : base)), seg: 22,
+      bulge: 0.02, paint: (t) => (t > 0.8 ? tip : ((t * 7) % 1 < 0.22 ? b.col(0x54303f) : base)), seg: 22,
     });
   });
 }
@@ -640,7 +640,7 @@ function catDetail(b, data) {
 }
 
 function turtleDetail(b, data) {
-  const skin = b.m(0x4fb8ae), plate = b.m(0x56b7a6), coral = b.m(0xf0866a), dark = b.m(0x1d3b3a), spot = b.m(0x2f8a82), bone = b.m(horn);
+  const skin = b.m(0x93a59e), plate = b.m(0x7f958b), coral = b.m(0xc9605a), dark = b.m(0x1d3b3a), spot = b.m(0x647a74), bone = b.m(horn);
   for (const z of [-0.4, -0.04, 0.3]) for (const x of [-0.3, 0, 0.3]) {
     const k = 1 - (x / 0.62) ** 2 - ((z + 0.06) / 0.713) ** 2;
     if (k < 0.18) continue;
@@ -693,7 +693,7 @@ function horseDetail(b, data) {
 }
 
 function slugDetail(b, data) {
-  const body = b.m(data.c), deep = b.m(0x6f4fb0), foot = b.m(0xeadcff), bone = b.m(horn), acid = b.m(0xa4ff6a, { glow: true });
+  const body = b.m(data.c), deep = b.m(0x7fb2d8), foot = b.m(0xf2faff), bone = b.m(horn), acid = b.m(0xa8e6ff, { glow: true });
   const at = (z) => {
     const t = (z + 0.78) / 1.52;
     const y = t < 0.39 ? -0.1 + (0.08 / 0.39) * t * 1.0 * 0.78 / 0.78 : -0.02 + (0.16 / 0.22) * (t - 0.39) * 0.5;
@@ -715,7 +715,7 @@ function slugDetail(b, data) {
 }
 
 function beetleDetail(b, data) {
-  const shell = b.m(0x3d9a4a), deep = b.m(0x1f5c33), head = b.m(0x2c5a3e), amber = b.m(0xd8c65a), horn1 = b.m(horn), glow = b.m(0xffef7a, { glow: true }), dark = b.m(INK);
+  const shell = b.m(0x2f63bd), deep = b.m(0x1c3870), head = b.m(0x3f78cc), amber = b.m(0xec9440), horn1 = b.m(horn), glow = b.m(0xffef7a, { glow: true }), dark = b.m(INK);
   b.pair((sx) => {
     for (const z of [-0.42, -0.12, 0.18]) {
       const k = 1 - (0.12 / 0.22) ** 2 - ((z + 0.14) / 0.5) ** 2;
@@ -741,7 +741,7 @@ function beetleDetail(b, data) {
 }
 
 function oxDetail(b, data) {
-  const hide = b.m(data.c), deep = b.m(0x4a2260), pale = b.m(0xc9a0dd), bone = b.m(horn), hoof = b.m(0x241830);
+  const hide = b.m(data.c), deep = b.m(0x54303f), pale = b.m(0xdcb8a4), bone = b.m(horn), hoof = b.m(0x241830);
   const curve = (sx) => new THREE.CatmullRomCurve3([[sx * 0.2, 0.56, 0.62], [sx * 0.46, 0.62, 0.62], [sx * 0.64, 0.82, 0.68], [sx * 0.58, 1.12, 0.82]].map(vec));
   b.pair((sx) => {
     const c = curve(sx);
@@ -784,12 +784,9 @@ const DETAILS = [tanukiDetail, catDetail, turtleDetail, apeDetail, horseDetail, 
 
 /* `index` is 0 for the one-tailed beast and 8 for the nine-tailed one;
    `data` carries its colours (`c`, and `m2` when it has a second one). */
-/* Each beast has a palette of its own: a turn round the colour wheel, and for the
-   fourth-from-last a body colour chosen by hand because white has no hue to turn. */
-const LOOKS = [
-  { shift: 150 }, { shift: 160 }, { shift: 80 }, { shift: 95 }, { shift: 190, c: 0xd7cfee },
-  { shift: 120 }, { shift: 150 }, { shift: 250 }, { shift: 0 },
-];
+/* `shift` turns a beast's whole palette round the colour wheel; `c` overrides its
+   body colour. All are neutral: the beasts wear the colours written above. */
+const LOOKS = Array.from({ length: 9 }, () => ({ shift: 0 }));
 
 /* The colours a beast ends up with, so that what is drawn around it (its seal on
    the overview, its aura on the ground, its halo) matches the model. */
